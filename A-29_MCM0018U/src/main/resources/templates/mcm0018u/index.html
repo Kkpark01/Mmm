@@ -1,0 +1,2087 @@
+<!DOCTYPE html>
+<!--
+  【変換元】Mcm0018uScreen.Designer.vb / Mcm0018uScreen.vb
+  MCM0018U — 取扱機器マスタ（取扱機器 / 取引先 の2グリッド）
+  【レイアウト】MCM0015U（ブランドマスタ）に統一
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="_csrf" th:content="${_csrf != null} ? ${_csrf.token} : ''"/>
+    <meta name="_csrf_header" th:content="${_csrf != null} ? ${_csrf.headerName} : ''"/>
+    <!-- タブの表示は他画面と同じ「画面名（画面ID）」の形式にする -->
+    <title>取扱機器マスタ（MCM0018U）</title>
+    <link rel="stylesheet" th:href="@{/css/common.css}" href="../css/common.css"/>
+    <link rel="stylesheet" th:href="@{/css/mcm0018u.css(v=20261001-virtual)}" href="../css/mcm0018u.css"/>
+    <link rel="stylesheet" th:href="@{/css/custom-dialog.css}" href="../css/custom-dialog.css"/>
+    <script th:src="@{/js/common.js}"></script>
+
+    <style>
+        /* ===== MCM0015U 準拠 共通レイアウト ===== */
+        .header, .toolbar, .form-actions, button, .btn, .btn-close,
+        .mini-dialog, .custom-dialog {
+            -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+        }
+        button, .btn, .btn-close { cursor: pointer; }
+
+        /* ===== 画面見出し帯（共通仕様1.1章／MCM0016U・MCM0017U準拠） ===== */
+        .header {
+            display: flex; align-items: center; justify-content: space-between;
+            background-color: #453f78; color: #fff;
+            /* 見出しの縦幅 30px（mcm0018u.css の min-height:40px・padding 8px 16px・背景#1a5276 を打ち消す） */
+            height: 30px; min-height: 0; padding: 0 10px; box-sizing: border-box;
+        }
+        /* 画面名を帯の中央に置く：左右の領域を同じ幅にし、右側に表示項目が増えても画面名が左に寄らないようにする */
+        .header .header-left, .header .header-right { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+        .header .header-right { justify-content: flex-end; }
+        .header .header-center { flex: 0 0 auto; text-align: center; }
+        .header .header-center h1 {
+            margin: 0; font-size: 15px; font-weight: bold; color: #fff;
+            letter-spacing: 2px; line-height: 22.5px;
+        }
+        /* 機密区分表示（赤文字）・ログインユーザー表示（MCM0001U準拠） */
+        .header .confidential-mark { font-size: 13px; color: #FF0000; margin-right: 20px; white-space: nowrap; }
+        .header .login-user { font-size: 13px; margin-right: 12px; white-space: nowrap; }
+
+		.grid-container {
+		    overflow-y: auto; overflow-x: auto;
+		    border: 1px solid #d5dbdb; position: relative;
+		    /* 共通仕様5.9：グリッド空き領域（行・列の無い部分）の背景色 */
+		    background-color: var(--color-grid-empty-bg, #ababab);
+		}
+		/* 空き領域のグレーが明細セルに透けないよう、色指定の無い明細セルは白にする */
+		.data-grid tbody td { background-color: #fff; }
+        /* mcm0018u.css の .data-grid { background:#fff } を打ち消し、空き領域の色を見せる */
+        .data-grid { border-collapse: separate; border-spacing: 0; width: 100%; background: transparent; }
+        .data-grid thead th {
+            position: -webkit-sticky; position: sticky; top: 0; z-index: 5;
+            background-color: #eef2f5;
+            box-shadow: inset 0 -1px 0 #b0bec5, inset 0 1px 0 #b0bec5;
+            text-align: left;
+        }
+        .data-grid th, .data-grid td {
+            border-right: 1px solid #d5dbdb; border-bottom: 1px solid #d5dbdb; padding: 4px 6px;
+        }
+        .data-grid th:first-child, .data-grid td:first-child { border-left: 1px solid #d5dbdb; }
+
+        .data-grid thead th,
+        .data-grid td.col-select,
+        .data-grid td.col-readonly, .data-grid td.readonly {
+            -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+            cursor: default;
+        }
+        .data-grid td { padding: 0; }
+        .data-grid thead th { padding: 4px 6px; }
+        .data-grid td.col-readonly { padding: 4px 6px; }
+        .data-grid .grid-input {
+            box-sizing: border-box; width: 100%;
+            height: 100%; min-height: 26px;
+            border: none; margin: 0; padding: 3px 6px;
+            background: transparent;
+        }
+        /* 編集中の入力欄に青い枠は出さない（VB版準拠／MCM0016U準拠） */
+        .data-grid .grid-input:focus { outline: none; box-shadow: none; }
+        .data-grid td.col-select { padding: 2px; }
+        .data-grid .input-right { text-align: right; }
+        .data-grid .input-left  { text-align: left; }
+        .data-grid .col-select { text-align: center; }
+
+        /* 共通仕様5.9：色は CSS変数で指定する（body.mcm0018u-screen。common.css 側の定義が無い間は括弧内の既定値） */
+        .data-grid td.col-readonly {
+            background-color: var(--color-readonly-bg, #e7e7e7); color: #333; font-size: 11px; white-space: nowrap;
+        }
+        .data-grid tr.row-deleted td {
+            background-color: var(--color-grid-deleted, #fadbd8) !important; text-decoration: line-through; opacity: 0.6;
+        }
+
+        .data-grid thead th.col-required,
+        .data-grid thead th.required-col { color: var(--color-required-text, #d32f2f); }
+        .data-grid td.col-required { background-color: var(--color-required-bg, #e3f2fd); }
+        .data-grid td.col-required .grid-input { background-color: var(--color-required-bg, #e3f2fd); }
+
+        .data-grid .row-select-label { display: block; width: 100%; height: 100%; cursor: pointer; line-height: 1.6; }
+        .data-grid .row-select { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
+        .data-grid .row-marker::before { content: ""; display: inline-block; min-width: 1em; }
+        .data-grid tr.row-active .row-marker::before { content: "\25B6"; color: #000000; font-size: 13px; }
+
+        .data-grid tr.row-selected td { background-color: var(--color-grid-selected, #ababab) !important; }
+        .data-grid tr.row-selected td .grid-input { background-color: var(--color-grid-selected, #ababab) !important; }
+
+        /* 必須未入力の強調。input は直接、select はセル(td)側に赤背景を付ける。
+           select に appearance:none を使うと ▼ が消えてしまうため使わない。 */
+        .data-grid input.field-error { outline: 2px solid #d32f2f; background-color: var(--color-error-bg, #ffebee) !important; }
+        .data-grid select.field-error { outline: 2px solid #d32f2f; background-color: transparent; }
+        .data-grid td.cell-error { background-color: var(--color-error-bg, #ffebee) !important; }
+
+        .data-grid input[type="number"]::-webkit-outer-spin-button,
+        .data-grid input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .data-grid input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+        .btn-close {
+            display: inline-block; padding: 2px 12px; font-size: 12px; color: #000;
+            text-decoration: none; background-color: #fff; border: 1px solid #adadad;
+            border-radius: 2px; box-shadow: inset 0 1px 0 #fff; cursor: pointer; line-height: 1.6;
+        }
+        .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+        .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+        /* 見出し帯内の「閉じる」ボタン（共通仕様1.1章）。ウィンドウ幅を狭めても文字が縦に折り返さないようにする */
+        .header .btn-close {
+            padding: 0 18px; line-height: 20px; font-size: 12px; white-space: nowrap; flex: 0 0 auto;
+            background-color: #fff; color: #000; border-color: #adadad;
+        }
+        /* 見出し帯内のボタン：マウスカーソルを合わせると薄い灰色（帯の外のボタンの薄い青とは異なる） */
+        .header .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+        .header .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+
+        .toolbar { display: flex !important; justify-content: flex-end !important; gap: 6px; }
+
+        .mini-dialog-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: none; align-items: center; justify-content: center; z-index: 1000; }
+        .mini-dialog {
+            background: #fbfbfb; min-width: 300px; max-width: 90%;
+            border: 1px solid #7a7a7a; border-radius: 6px; overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0,0,0,.35);
+            font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+        }
+        .mini-dialog-head {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #ffffff; color: #000; padding: 6px 8px 6px 12px;
+            font-size: 12px; font-weight: normal; border-bottom: 1px solid #e5e5e5;
+        }
+        .mini-dialog-head .mini-close {
+            border: none; background: transparent; font-size: 15px; line-height: 1;
+            color: #444; cursor: pointer; padding: 2px 6px; border-radius: 3px;
+        }
+        .mini-dialog-head .mini-close:hover { background: #e81123; color: #fff; }
+        .mini-dialog-body {
+            display: flex; align-items: center; gap: 12px;
+            padding: 20px 16px; background: #fbfbfb; white-space: pre-line;
+        }
+        .mini-dialog-body .mini-icon { flex: 0 0 auto; }
+        .mini-dialog-body .mini-msg { color: #000000; font-size: 13px; }
+        .mini-dialog-foot { padding: 10px 16px 14px; text-align: right; background: #fbfbfb; }
+        .mini-dialog-foot button {
+            min-width: 84px; padding: 5px 12px; font-size: 12px;
+            /* 共通仕様6.3：白系ボタンの標準配色（白背景・黒文字・#aaa枠） */
+            background: #fff; color: #000; border: 1px solid #aaa; border-radius: 3px; cursor: pointer;
+        }
+        /* 共通仕様6.3：マウスカーソルを合わせると薄い青（VB版準拠） */
+        .mini-dialog-foot button:hover { background: #e5f1fb; border-color: #0078d7; }
+        .mini-dialog-foot button:active { background: #cce4f7; border-color: #005499; }
+        .mini-dialog-foot button:focus { outline: 1px solid #0078d4; outline-offset: 1px; }
+    </style>
+    <style>
+        /* 2グリッド構成（MCM0018U 固有） */
+        .section { margin: 0 0 6px 0; }
+        /* 取引先グリッドの行削除ボタンの上の余白を2pxにする（取扱機器グリッドとの間の6pxを無くし、.section-header の上余白2pxだけにする） */
+        .section:has(+ .section) { margin-bottom: 0; }
+        /* 【レイアウト修正】MCM0016U・MCM0017U準拠：行削除ボタンの上下に2pxの余白を取り、見出しと上下中央で揃える */
+        .section-header { display: flex; align-items: center; gap: 10px; padding: 2px 6px; }
+        .section-header .grid-title { margin: 0; font-size: 12px; font-weight: bold; color: #333; }
+        .section-header .toolbar { margin-left: auto; padding: 0; }
+		/* 現行MCMのDesigner.vbに設定されたグリッド高さを基準にする */
+		/* 表示枠の縦幅を小さくする（取扱機器 504px→494px、取引先 264px→254px） */
+		.grid-scroll-parent { height: 494px; }
+		.grid-scroll-child  { height: 254px; }
+        .data-grid td.readonly { background: var(--color-readonly-bg, #e7e7e7); color: #333; } /* 共通仕様5.9：読み取り専用背景色。[MCM0015U統一] 登録日時/登録者/更新日時/更新者の灰色背景を #d9d9d9 に復元（#f5f5f5では灰色に見えないため） */
+        /* 検索エリア（MCM0018U 固有） */
+        .search-area {
+            display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+            /* 見出し帯との間（上）・グリッドとの間（下）の余白は2px */
+            padding: 2px 8px; background: #f7f7f7; border-bottom: 1px solid #d1d5db;
+        }
+        .search-area label { font-size: 12px; color: #333; }
+        .search-area .required-label { background: transparent; color: #333; padding: 1px 4px; } /* [MCM0015U統一] 薄黄色の必須背景と赤文字を除去 */
+        .search-area .combo-search, .search-area .input-search {
+            height: 22px; box-sizing: border-box; line-height: 18px; vertical-align: middle; margin: 0; font-size: 12px; padding: 1px 4px;
+            border: 1px solid #b5b5b5; border-radius: 2px;
+        }
+        .search-area .input-search { width: 220px; }
+        .search-area .combo-search { min-width: 160px; }
+        .search-area .combo-search#searchKikibunruiId { width: 320px; min-width: 320px; } /* [調整] 機器分類のみ横幅を2倍(160px→320px) */
+        .search-area .btn-search { margin-left: auto; } /* [調整] 検索ボタンを右端に配置 */
+        /* 製造メーカー：入力可能コンボボックス（MCM0014U と同じ「直下に候補一覧」方式） */
+        .search-area .combo-wrap { position: relative; display: inline-block; vertical-align: middle; }
+        .search-area .combo-source { display: none !important; }
+        .search-area #searchSeizomakerText {
+            width: 200px; padding-right: 20px; background-color: #fff;
+            /* 機器分類(select)のブラウザ標準の矢印（⌄ 型シェブロン）に合わせる */
+            background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='8'%20viewBox='0%200%2012%208'%3E%3Cpath%20d='M1.5%201.5%20L6%206%20L10.5%201.5'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 5px center;
+        }
+        .search-area .combo-list {
+            /* 候補一覧の最大の高さは 440px（製造メーカー・機器分類で共通） */
+            position: absolute; left: 0; top: 100%; z-index: 20; min-width: 100%; max-height: 440px; overflow-y: auto;
+            margin: 2px 0 0; padding: 2px 0; list-style: none; background: #fff; border: 1px solid #adadad;
+            border-radius: 2px; box-shadow: 0 2px 6px rgba(0,0,0,.15); font-size: 12px; box-sizing: border-box;
+        }
+        /* 候補の行間をVB版に合わせて詰める（上下余白 3px→0、1件の高さ 約20px→14px） */
+        .search-area .combo-list li { padding: 0 4px; height: 14px; min-height: 14px; line-height: 14px; cursor: pointer; white-space: nowrap; }
+        .search-area .combo-list li:hover,
+        .search-area .combo-list li.active { background: #e8f2fc; }
+        /* JS(mcm0018u.js)が参照するクラス名は維持。selected-row / new-row の配色は下部で一元定義 */
+        /* ===== MCM0015U 準拠：▶列・列幅リサイズ・2クリック編集 ===== */
+        .data-grid { table-layout: fixed; }
+        .data-grid th, .data-grid td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .data-grid th.col-select, .data-grid td.col-select { width: 22px; min-width: 22px; text-align: center; vertical-align: middle; padding: 0; }
+        .data-grid .row-marker { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 18px; line-height: 18px; }
+        .data-grid .row-marker::before { content: ""; display: inline-block; width: 14px; min-width: 14px; text-align: center; }
+        .data-grid tr.row-active .row-marker::before { content: "\25B6"; color: #000; font-size: 13px; line-height: 18px; }
+        /* 列幅リサイザ */
+        .data-grid th { position: relative; }
+        .data-grid th .col-resizer { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; user-select: none; z-index: 6; }
+        .data-grid th .col-resizer:hover { background: rgba(69,63,120,.25); }
+        body.col-resizing { cursor: col-resize !important; }
+        body.col-resizing * { user-select: none !important; }
+        /* セル選択（2クリック編集） */
+        /* cell-selected の配色は下部（行選択との排他ルール）で一元定義 */
+        .data-grid td.cell-selected .edit-input { background-color: transparent !important; }
+        /* .edit-input は MCM0015U の .grid-input と同じ枠なし・セル全面表示に揃える */
+        .data-grid tbody td:not(.readonly):not(.col-select) { padding: 0; }
+        .data-grid td { height: 22px; line-height: 22px; vertical-align: middle; }
+        .data-grid .edit-input, .data-grid select.edit-input {
+            box-sizing: border-box; display: block; width: 100% !important;
+            min-height: 22px; height: 22px; line-height: 22px;
+            border: none !important; margin: 0; padding: 0 4px; background: transparent;
+        }
+        /* 編集中の入力欄に青い枠は出さない（VB版準拠／MCM0016U準拠） */
+        .data-grid .edit-input:focus { outline: none; box-shadow: none; }
+        .data-grid .edit-input[readonly] { caret-color: transparent; cursor: default; }
+        .data-grid .text-right { text-align: right; }
+        .data-grid input[type="number"]::-webkit-outer-spin-button,
+        .data-grid input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .data-grid input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+        /* チェックボックス列は中央寄せ */
+        .data-grid td.col-check, .data-grid td.col-ctrl-check,
+        .data-grid td.col-mitsumori, .data-grid td.col-dummy,
+        .data-grid td.col-hosyu-check { text-align: center; vertical-align: middle; padding: 0; line-height: 22px; }
+        .data-grid td.col-check input[type="checkbox"], .data-grid td.col-ctrl-check input[type="checkbox"],
+        .data-grid td.col-mitsumori input[type="checkbox"], .data-grid td.col-dummy input[type="checkbox"],
+        .data-grid td.col-hosyu-check input[type="checkbox"] { margin: 0; vertical-align: middle; float: none; display: inline-block; }
+        /* 行選択グレー（▶列クリック時のみ）とセル選択グレー（セルクリック時のみ）は排他 */
+        .data-grid tbody tr:hover { background: transparent !important; }
+        /* [修正] hover時の td 背景の上書き（background:none）は削除した。明細セルの既定背景(#fff)が透明になり、
+           空き領域のグレーが見えてしまうため。hover時も td 自身の背景指定（必須・読取専用等）をそのまま使う */
+        /* 行選択：行全体を灰色（共通仕様5.9：グリッド選択行背景色） */
+        .data-grid tbody tr.selected-row > td { background-color: var(--color-grid-selected, #ababab) !important; }
+        /* 新規行の背景（行選択より弱い） */
+        .data-grid tbody tr.new-row > td { background-color: #fff; } /* [MCM0015U統一] 新規行の薄黄色(#fffdf0)を白に変更 */
+        /* ===== 必須項目セル背景（MCM0015U準拠 #e3f2fd） 親:No/製造メーカー/取扱機器名/機器分類 子:No/取引先 ===== */
+        .data-grid tbody tr > td.col-no, .data-grid tbody tr > td.col-seizomaker, .data-grid tbody tr > td.col-atsukaikiki-nk, .data-grid tbody tr > td.col-kikibunrui, .data-grid tbody tr > td.col-torihikisaki { background-color: var(--color-required-bg, #e3f2fd); }
+        .data-grid tbody tr > td.col-no .edit-input, .data-grid tbody tr > td.col-seizomaker .edit-input, .data-grid tbody tr > td.col-atsukaikiki-nk .edit-input, .data-grid tbody tr > td.col-kikibunrui .edit-input, .data-grid tbody tr > td.col-torihikisaki .edit-input { background-color: transparent; }
+        /* ===== [修正] 背景の優先順位を最終確定（下にあるものほど強い） ===== */
+        /* 1) 読取専用列(登録日時/登録者/更新日時/更新者)は常に灰色 #d9d9d9 */
+        .data-grid tbody tr > td.col-readonly,
+        .data-grid tbody tr > td.readonly { background-color: var(--color-readonly-bg, #e7e7e7) !important; color: #333; }
+        /* 2) 行選択(▶列クリック)は行全体を灰色。必須水色・readonly灰色より強くする */
+        .data-grid tbody tr.selected-row > td,
+        .data-grid tbody tr.selected-row > td.readonly,
+        .data-grid tbody tr.selected-row > td.col-readonly { background-color: var(--color-grid-selected, #ababab) !important; }
+        /* セル選択：そのセルだけ灰色（行選択より優先。共通仕様5.9：グリッド選択セル背景色・枠線色） */
+        .data-grid tbody td.cell-selected {
+            background-color: var(--color-grid-selected-cell, #ababab) !important;
+            outline: 2px solid var(--color-grid-selected-border, #ababab); outline-offset: -2px;
+        }
+        /* ★参照のみの監査列（登録日時・登録者・更新日時・更新者）も、選択したら選択セルの色にする。
+             「読取専用列は常に灰色」の指定（tr > td.readonly、!important）の方が詳細度が高く、選択しても色が変わらなかったため、
+             それより詳細度の高い指定で上書きする */
+        .data-grid tbody tr > td.readonly.cell-selected,
+        .data-grid tbody tr > td.col-readonly.cell-selected {
+            background-color: var(--color-grid-selected-cell, #ababab) !important;
+        }
+        /* ★プルダウンを開いて選択肢を選んでいる間（編集中で選択状態が外れている間）も、セルは選択状態と同じ灰色のままにする */
+        .data-grid tbody td:not(.cell-error):has(> select.edit-input:focus) {
+            background-color: var(--color-grid-selected-cell, #ababab) !important;
+            outline: 2px solid var(--color-grid-selected-border, #ababab); outline-offset: -2px;
+        }
+        .data-grid tbody td > select.edit-input:focus { background-color: transparent !important; }
+        /* 新規行マーカー * は ▶列に表示（行アクティブ時は ▶ を優先） */
+        .data-grid tbody td.cell-error,
+        .data-grid tbody tr.selected-row > td.cell-error,
+        .data-grid tbody tr.new-row > td.cell-error,
+        .data-grid tbody td.cell-error.cell-selected { background-color: var(--color-error-bg, #ffebee) !important; }
+        .data-grid tbody td.cell-error select.edit-input { background: transparent !important; }
+        /* [修正] 読取専用列(登録日時/登録者/更新日時/更新者)の罫線を可視化 */
+        /*   罫線#d5dbdb と 背景#d9d9d9 が同系色で見えないため、灰色セルのみ一段濃い罫線にする */
+        .data-grid tbody tr > td.col-readonly,
+        .data-grid tbody tr > td.readonly { border-right: 1px solid #a9b0b0; border-bottom: 1px solid #a9b0b0; }
+        .data-grid tbody tr > td.readonly:first-child { border-left: 1px solid #a9b0b0; }
+        .data-grid tbody td.cell-error select.field-error { outline: 2px solid #d32f2f; outline-offset: -2px; }
+
+        /* ===== 【レイアウト修正】MCM0016U・MCM0017U準拠（機能変更なし） ===== */
+        /* 見出し行・明細行の文字サイズは12px（共通仕様5.10）。mcm0018u.css の 11px と .col-dt / .col-user の 10px を打ち消す。
+           参照のみの監査列（td.readonly）は 11px */
+        .data-grid th, .data-grid td { font-size: 12px; }
+        .data-grid td.readonly, .data-grid td.col-readonly { font-size: 11px; }
+        /* input/select は親の文字サイズを継承しないため明示する */
+        .data-grid .edit-input, .data-grid select.edit-input, .data-grid .grid-input { font-size: 12px; }
+        /* 見出し行の縦幅（共通仕様5.10）。取扱機器グリッドは行をブロック配置しているため高さは内容に合わせる（取引先グリッドと同じ19px） */
+        #atsukaikikiGrid thead th,
+        #koseiGrid thead th { padding: 0 4px; height: 16px; line-height: 18px; box-sizing: border-box; }
+        #atsukaikikiGrid thead tr,
+        #atsukaikikiGrid thead th { height: auto; }
+        /* 明細セルの縦幅を21pxにする（内容20px＋下罫線1px、共通仕様5.10）。
+           取扱機器グリッドの行の高さ（仮想スクロールの計算値を含む）は mcm0018u.css / mcm0018u-virtual.js で 21px に合わせる */
+        .data-grid tbody td,
+        .data-grid tbody td.col-check, .data-grid tbody td.col-ctrl-check, .data-grid tbody td.col-mitsumori,
+        .data-grid tbody td.col-dummy, .data-grid tbody td.col-hosyu-check { height: 21px; line-height: 20px; box-sizing: border-box; }
+        .data-grid tbody td.readonly, .data-grid tbody td.col-readonly { line-height: 20px; }
+        .data-grid tbody td .edit-input,
+        .data-grid tbody td select.edit-input { height: 20px; min-height: 20px; line-height: 20px; }
+        .data-grid tbody td select.edit-input { padding-top: 0; padding-bottom: 0; }
+        /* チェックボックス・▶マーカーがセルを押し広げないようブロック配置にする（共通仕様5.10） */
+        .data-grid tbody td input[type="checkbox"],
+        .data-grid td.col-check input[type="checkbox"], .data-grid td.col-ctrl-check input[type="checkbox"],
+        .data-grid td.col-mitsumori input[type="checkbox"], .data-grid td.col-dummy input[type="checkbox"],
+        .data-grid td.col-hosyu-check input[type="checkbox"] { display: block; margin: 0 auto; height: 13px; }
+        /* 取扱機器グリッドのセルはブロック配置（vertical-align が効かない）のため、上余白で上下中央に置く（(20-13)/2） */
+        #atsukaikikiGrid tbody td input[type="checkbox"] { margin: 3px auto 0; }
+        .data-grid tbody td .row-marker { display: flex; margin: 0 auto; height: 20px; line-height: 20px; }
+        .data-grid tbody tr.row-active .row-marker::before { height: 20px; line-height: 20px; font-size: 13px; }
+        /* ★選択中のセルの入力欄は、日本語入力（IME）を1文字目から効かせるため readonly を外して待機させる。
+             見た目は選択状態のまま（キャレット・文字選択の反転を出さない） */
+        .data-grid td.cell-selected .edit-input { caret-color: transparent; cursor: default; }
+        .data-grid td.cell-selected .edit-input::selection { background: transparent; }
+        /* 監査列・▶列のセル自体にフォーカスを当てた時、ブラウザ標準のフォーカス枠は出さない（選択枠は .cell-selected で表示） */
+        .data-grid tbody td:focus:not(.cell-selected) { outline: none; }
+
+        /* 行削除・検索・登録ボタンは色付けせず、共通仕様6.3／6.4の標準配色（白系ボタン）にする */
+        #searchBtn, #btnDeleteAtsukaikiki, #btnDeleteKosei, #btnUpdate {
+            padding: 2px 16px; font-size: 12px; line-height: 1.3; min-width: 70px;
+            background-color: #fff; color: #000; border: 1px solid #aaa; border-radius: 2px;
+            justify-content: center; text-align: center;
+        }
+        #searchBtn:hover:not(:disabled), #btnDeleteAtsukaikiki:hover:not(:disabled),
+        #btnDeleteKosei:hover:not(:disabled), #btnUpdate:hover:not(:disabled) { background-color: #e5f1fb; border-color: #0078d7; }
+        /* 押下中（共通仕様6.3：VB版のWindows標準ボタンに合わせた配色） */
+        #searchBtn:active:not(:disabled), #btnDeleteAtsukaikiki:active:not(:disabled),
+        #btnDeleteKosei:active:not(:disabled), #btnUpdate:active:not(:disabled) { background-color: #cce4f7; border-color: #005499; }
+        /* 非活性：共通仕様6.3の非活性配色（opacityには頼らない） */
+        #searchBtn:disabled, #btnDeleteAtsukaikiki:disabled, #btnDeleteKosei:disabled, #btnUpdate:disabled {
+            background-color: #f2f2f2; color: #b0b0b0; border-color: #dcdcdc; cursor: default; opacity: 1;
+        }
+        /* 登録ボタンは右寄せ・上余白4px・下余白なし（mcm0018u.css の 12px 16px を上書き） */
+        .form-actions {
+            display: flex !important; justify-content: flex-end !important; align-items: center;
+            width: 100%; box-sizing: border-box; padding: 4px 10px 0; text-align: right !important;
+        }
+
+        /* ===== 列見出しクリックによる並び替えの方向表示（共通仕様9.1章：昇順▲／降順▼） =====
+           ・見出しの文字色（必須列の赤文字等）に関係なく黒文字で、見出しの右端（列幅調整のつまみの左）に表示する
+           ・▲▼の表示領域（右余白16px）は並び替え中の列だけに取る */
+        #atsukaikikiGrid thead th.sortable.sorted,
+        #koseiGrid thead th.sortable.sorted { padding-right: 16px; }
+        /* 見出し名が列幅に収まらない時は末尾を「…」で省略表示する（共通仕様5.8.1章／MCM0019U準拠）。
+           初期表示の列幅は見出し名が収まる幅にしているため、利用者が列幅を狭めた時だけ「…」になる。
+           ▲▼・列幅のつまみは position:absolute のため、省略の判定には影響しない */
+        .data-grid thead th { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .data-grid thead th .sort-indicator {
+            position: absolute; top: 0; right: 6px; width: 10px;
+            line-height: 18px; text-align: center;
+            font-size: 9px; color: #000; pointer-events: none;
+        }
+
+        /* ===== 横スクロール時の列固定（共通仕様5.7章） =====
+           取扱機器：▶・No・無効・製造メーカー・取扱機器名・型式の6列／取引先：▶・No・取引先の3列
+           left 値は列幅変更に追従させるため setupColumnResize（updateFrozen）で設定する。
+           列の数え方は :nth-of-type（td／th だけを数える） */
+        #atsukaikikiGrid tbody tr > td:nth-of-type(-n+6) { position: -webkit-sticky; position: sticky; z-index: 3; }
+        #atsukaikikiGrid thead th:nth-of-type(-n+6) { z-index: 9; }
+        #koseiGrid tbody tr > td:nth-of-type(-n+3) { position: -webkit-sticky; position: sticky; z-index: 3; }
+        #koseiGrid thead th:nth-of-type(-n+3) { z-index: 9; }
+
+        /* ===== 明細行の高さのユーザー手動調整（共通仕様5.8.2章／VB版準拠）：取扱機器・取引先グリッド =====
+           ▶列セルの下端に掴みしろ（.row-resizer、JSで付与）を置き、ドラッグした行だけ高さを変える */
+        #atsukaikikiGrid tbody td.col-select .row-resizer,
+        #koseiGrid tbody td.col-select .row-resizer {
+            position: absolute; left: 0; bottom: 0; width: 100%; height: 4px;
+            cursor: row-resize; user-select: none; z-index: 6;
+        }
+        #atsukaikikiGrid tbody td.col-select .row-resizer:hover,
+        #koseiGrid tbody td.col-select .row-resizer:hover { background: rgba(69, 63, 120, .25); }
+        /* 取扱機器グリッドの高さを調整した行：行・セルの高さを --row-h にする（mcm0018u.css の 21px 固定を上書き）。
+           セルはブロック配置（vertical-align が効かない）のため、上余白で内容を上下中央に置く。入力欄等は引き伸ばさない */
+        #atsukaikikiGrid tbody > tr.row-resized { height: var(--row-h); contain-intrinsic-block-size: var(--row-h); }
+        #atsukaikikiGrid tbody > tr.row-resized > td {
+            height: var(--row-h); padding-top: max(0px, calc((var(--row-h) - 21px) / 2));
+        }
+        #atsukaikikiGrid tbody tr.row-resized > td .edit-input {
+            height: min(20px, calc(var(--row-h) - 1px)); min-height: 0; line-height: min(20px, calc(var(--row-h) - 1px));
+        }
+        #atsukaikikiGrid tbody tr.row-resized > td input[type="checkbox"] { height: min(13px, calc(var(--row-h) - 1px)); }
+        #atsukaikikiGrid tbody tr.row-resized > td .row-marker,
+        #atsukaikikiGrid tbody tr.row-resized.row-active .row-marker::before {
+            height: min(20px, calc(var(--row-h) - 1px)); line-height: min(20px, calc(var(--row-h) - 1px));
+        }
+        body.row-resizing, body.row-resizing * { cursor: row-resize !important; user-select: none; }
+        /* 高さを調整した行：セルの高さを --row-h にし、内容は上下中央に置く（入力欄等は引き伸ばさない） */
+        #koseiGrid tbody tr.row-resized > td {
+            height: var(--row-h); line-height: min(20px, calc(var(--row-h) - 1px)); vertical-align: middle;
+        }
+        #koseiGrid tbody tr.row-resized > td .edit-input {
+            height: min(20px, calc(var(--row-h) - 1px)); min-height: 0; line-height: min(20px, calc(var(--row-h) - 1px));
+        }
+        #koseiGrid tbody tr.row-resized > td input[type="checkbox"] { height: min(13px, calc(var(--row-h) - 1px)); }
+        #koseiGrid tbody tr.row-resized > td .row-marker,
+        #koseiGrid tbody tr.row-resized.row-active .row-marker::before {
+            height: min(20px, calc(var(--row-h) - 1px)); line-height: min(20px, calc(var(--row-h) - 1px));
+        }
+    </style>
+<script>
+/* 全結果を保持し、編集候補だけを共有する。検索条件・登録データ・行インデックスは変えない。 */
+(() => {
+ 'use strict';
+ let expanded=null, submitting=false;
+ /*
+  * 【性能改善】行の ▶(row-active)・行選択グレー(selected-row) を tbody ごとに保持する。
+  *   従来はクリックのたびに全行(6000行規模)を検索してクラスを外していた。
+  *   状態は初回だけDOMから拾い、子グリッドを作り直した時は resetGrid() で捨てる。
+  */
+ const rowStates=new WeakMap();
+ function rowState(tbody){
+  let state=rowStates.get(tbody);
+  if(!state){state={active:tbody.querySelector('tr.row-active'),selected:tbody.querySelector('tr.selected-row')};rowStates.set(tbody,state);}
+  return state;
+ }
+ function markActive(tr){
+  const tbody=tr?.parentElement;if(!tbody)return;const state=rowState(tbody);
+  if(state.active===tr)return;
+  if(state.active)state.active.classList.remove('row-active');
+  tr.classList.add('row-active');state.active=tr;
+ }
+ function markSelected(tbody,tr){
+  if(!tbody)return;const state=rowState(tbody);
+  if(state.selected===tr)return;
+  if(state.selected)state.selected.classList.remove('selected-row');
+  if(tr)tr.classList.add('selected-row');
+  state.selected=tr||null;
+ }
+ const sources={seizomakerId:'searchSeizomakerId',kikibunruiId:'searchKikibunruiId',torihikisakiId:'mcm0018TorihikisakiSource'};
+ const key=v=>String(v??'').replace(/\.0+$/,'');
+ function compact(select) {
+  if(!select)return;
+  const value=select.value,label=select.selectedOptions[0]?.textContent||'';
+  select.replaceChildren(new Option('',''));
+  if(value!=='')select.add(new Option(label,value,true,true));
+  select.value=value;
+  if(expanded===select)expanded=null;
+ }
+ function expand(select) {
+  if(!select||select.disabled||!select.matches('select[data-shared-options]')||expanded===select)return;
+  if(expanded)compact(expanded);
+  const source=document.getElementById(sources[select.dataset.sharedOptions]);if(!source)return;
+  const value=select.value,label=select.selectedOptions[0]?.textContent||'';
+  const fragment=document.createDocumentFragment();let matched=value==='';
+  for(const option of source.options){const v=key(option.value);const selected=v===key(value);matched=matched||selected;fragment.append(new Option(option.textContent,v,selected,selected));}
+  if(!matched)fragment.append(new Option(label,value,true,true));
+  select.replaceChildren(fragment);select.value=key(value);expanded=select;
+ }
+ // captureで既存の2クリック編集・新規行生成より前に候補を用意する。
+ // 【性能改善】セル選択（1クリック目・矢印キー移動）のフォーカスでは展開しない。
+ //   展開はプルダウンが開く時だけ：選択済みセルの2クリック目、編集開始（startEdit）、Alt+↑↓/F4。
+ document.addEventListener('pointerdown',e=>{
+  const select=e.target.closest?.('select[data-shared-options]');
+  if(select&&(select.closest('td')?.classList.contains('cell-selected')||document.activeElement===select))expand(select);
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(e.target.matches?.('select[data-shared-options]')&&(e.key==='F4'||(e.altKey&&(e.key==='ArrowDown'||e.key==='ArrowUp'))))expand(e.target);
+ },true);
+ document.addEventListener('focusout',e=>{if(e.target===expanded)compact(expanded);},true);
+ window.Mcm0018Performance={
+  markActive,markSelected,expandOptions:expand,
+  activeRow(tbody){return tbody?rowState(tbody).active:null;},
+  selectedRow(tbody){return tbody?rowState(tbody).selected:null;},
+  resetGrid(tbody){if(tbody)rowStates.delete(tbody);},
+  compactRow(row){row.querySelectorAll('select[data-shared-options]').forEach(compact);},
+  submitSearch(form){
+   if(submitting)return;submitting=true;
+   /* ★検索後の再表示で列幅を維持する（VB版準拠）。送信直前に現在の列幅を保存する（setupColumnResize で1回だけ復元） */
+   if(typeof window.saveMcm0018ColumnWidths==='function')window.saveMcm0018ColumnWidths();
+   /* 【不具合修正】検索中も他画面と同じく読み込み中表示を出す。
+      #searchForm は data-mcm-no-progress（確認ダイアログが表示の裏に隠れる不具合の対策）のため、共通の自動表示は効かない。
+      送信が確定したここで表示する（確認ダイアログでOKを押した後、または変更が無い時）。 */
+   if(window.McmCommon)window.McmCommon.showProgress();
+   try{HTMLFormElement.prototype.submit.call(form);}catch(error){submitting=false;if(window.McmCommon)window.McmCommon.hideProgress();throw error;}
+  }
+ };
+ window.addEventListener('pageshow',()=>{submitting=false;});
+})();
+
+</script>
+</head>
+<!-- mcm0018u-screen：common.css の共通仕様5.9 色定義（CSS変数）をこの画面に適用する -->
+<!-- data-update-authority：利用権限が参照の時（false）はグリッドを参照のみにする（mcm-readonly-grid.js、VB版準拠）。
+     検索条件・検索ボタンは VB版で AuthorityIsThrough=True のため、グリッドの外にあり対象外（参照でも使える） -->
+<body class="mcm0018u-screen" th:attr="data-update-authority=${isUpdateAuthority}">
+
+    <div class="header">
+        <div class="header-left"></div>
+        <div class="header-center"><h1>取扱機器マスタ（MCM0018U）</h1></div>
+        <div class="header-right">
+            <!-- 機密区分表示（赤文字） -->
+            <span class="confidential-mark">Confidential(秘)</span>
+            <!-- 【MCM0001U準拠】ログインユーザー表示：担当者名（ログインID）。値はBaseController.setCommonAttributesが設定 -->
+            <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+            <a class="btn-close" id="btnCloseLink" th:href="@{/menu}" href="/mcm/menu">閉じる</a>
+        </div>
+    </div>
+
+    <!-- サーバから受信したメッセージをJSでカスタムモーダル表示するためhiddenで保持 -->
+    <div id="serverMessages" style="display:none;">
+        <div id="serverErrors" th:if="${errors}" th:attr="data-error-type=${errorType != null ? errorType : 'input'}">
+            <span th:each="e : ${errors}" class="server-error-item" th:text="${e}"></span>
+        </div>
+        <div id="serverSuccessMessage" th:if="${message}" th:attr="data-message-type=${messageType != null ? messageType : 'success'}" th:text="${message}"></div>
+    </div>
+
+    <!-- 検索フォーム -->
+    <!-- ★data-mcm-no-progress: 検索ボタン押下時、common.jsの自動プログレス表示（showProgress）を
+         抑止する。未保存の変更がある場合、mcm0018u.js側でe.preventDefault()して確認ダイアログ
+         (customConfirm)を表示するが、この属性が無いとcommon.jsのキャプチャフェーズsubmitハンドラが
+         先に発火してプログレスオーバーレイ（z-index:2000）を表示してしまい、確認ダイアログ
+         （z-index:1000）がその裏に隠れて操作不能に見える不具合があった。 -->
+    <!-- data-mcm-ignore-dirty: 検索条件の入力は未保存データではないため、離脱確認（common.js）の対象外とする -->
+    <form id="searchForm" th:action="@{/mcm0018u/search}" method="post" th:object="${form}" data-mcm-no-progress data-mcm-ignore-dirty>
+        <input type="hidden" th:field="*{changeStatus}" id="changeStatusField"/>
+        <input type="hidden" name="discardConfirmed" id="discardConfirmed" value="false"/>
+            <div class="search-area">
+                <label class="required-label" for="searchSeizomakerText">製造メーカー:</label>
+                <!-- 製造メーカーは入力して候補を絞り込める自作コンボボックス（MCM0014U と同方式）。
+                     送信値・グリッド編集候補の原本は従来どおり非表示の select(#searchSeizomakerId) が持つ。
+                     表示用 input(searchSeizomakerText) は曖昧検索文字列として送信される
+                     （前方一致・「%」ワイルドカード。select が未選択の場合のみサーバで使用）。 -->
+                <div class="combo-wrap">
+                    <input type="text" th:field="*{searchSeizomakerText}" id="searchSeizomakerText" class="combo-search combo-input" autocomplete="off"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSeizomakerList"/>
+                    <ul id="searchSeizomakerList" class="combo-list" role="listbox" hidden></ul>
+                    <select th:field="*{searchSeizomakerId}" class="combo-search combo-source" hidden tabindex="-1" aria-hidden="true">
+                        <option value=""></option>
+                        <option th:each="m : ${seizomakerList}" th:value="${m.SEIZOMAKER_ID}" th:text="${m.SEIZOMAKER_NK}"></option>
+                    </select>
+                </div>
+                <label>取扱機器名・型式:</label>
+                <input type="text" th:field="*{searchAtsukaikikiKatashiki}" class="input-search"/>
+                <label class="required-label">機器分類:</label>
+                <!-- 機器分類：送信値・選択肢は従来どおり select が持つ。
+                     ブラウザ標準の選択肢一覧は高さ・行間を変えられないため、開く操作の時だけ製造メーカーと同じ見た目の一覧（#searchKikibunruiList）を表示する -->
+                <div class="combo-wrap">
+                    <select th:field="*{searchKikibunruiId}" class="combo-search">
+                        <option value=""></option>
+                        <option th:each="k : ${kikibunruiList}" th:value="${k.KIKIBUNRUI_ID}" th:text="${k.KIKIBUNRUI_NK}"></option>
+                    </select>
+                    <ul id="searchKikibunruiList" class="combo-list" role="listbox" hidden></ul>
+                </div>
+                <button type="submit" id="searchBtn" class="btn btn-primary btn-search">検索</button>
+            </div>
+    </form>
+
+    <!-- 更新フォーム（グリッド＋登録ボタン） -->
+    <form id="updateForm" th:action="@{/mcm0018u/update}" method="post" th:object="${form}">
+        <!-- 検索条件を持ち回すためのhidden -->
+        <input type="hidden" name="searchSeizomakerId" th:value="${form.searchSeizomakerId}"/>
+        <input type="hidden" name="searchSeizomakerText" th:value="${form.searchSeizomakerText}"/>
+        <input type="hidden" name="searchAtsukaikikiKatashiki" th:value="${form.searchAtsukaikikiKatashiki}"/>
+        <input type="hidden" name="searchKikibunruiId" th:value="${form.searchKikibunruiId}"/>
+        <input type="hidden" name="selectedAtsukaikikiId" th:value="${form.selectedAtsukaikikiId}" id="selectedAtsukaikikiIdField"/>
+        <input type="hidden" name="selectedParentIndex" th:value="${form.selectedParentIndex}"/>
+
+        <!-- ==================== 親グリッド ==================== -->
+        <div class="section">
+            <div class="section-header">
+                <span class="grid-title">&lt;&lt; 取扱機器 &gt;&gt;</span>
+                <div class="toolbar">
+                    <button type="button" id="btnDeleteAtsukaikiki" class="btn btn-danger" th:disabled="${!isUpdateAuthority}">行削除</button>
+                </div>
+            </div>
+
+            <div class="grid-container grid-scroll-parent">
+            <!-- data-frozen-cols：▶・No・無効・製造メーカー・取扱機器名・型式の6列を横スクロール時に固定する／data-no-fill：最終列（更新者）を広げない -->
+            <table class="data-grid" id="atsukaikikiGrid" style="visibility:hidden;" data-frozen-cols="6" data-no-fill>
+            <colgroup>
+            <!-- 【見出し幅調整】初期表示で見出し名が「…」で省略されない幅にする。
+                 必要な幅＝見出し名の幅（12px太字。全角1文字12px）＋左余白4px＋右余白16px（▲▼表示分）＋罫線1px＋余裕3px -->
+            <col style="width:22px;"/>
+            <col style="width:50px;"/>
+            <col style="width:54px;"/>
+            <col style="width:130px;"/>
+            <col style="width:178px;"/>
+            <col style="width:170px;"/>
+            <col style="width:180px;"/>
+            <col style="width:100px;"/>
+            <col style="width:96px;"/><!-- コントローラ（80px→96px） -->
+            <col style="width:100px;"/>
+            <col style="width:130px;"/>
+            <col style="width:60px;"/><!-- ダミー（57px→60px） -->
+            <col style="width:400px;"/><!-- 備考（200px→2倍） -->
+            <col style="width:115px;"/>
+            <col style="width:200px;"/><!-- 登録者（100px→2倍） -->
+            <col style="width:115px;"/>
+            <col style="width:200px;"/><!-- 更新者（登録者と同じ幅） -->
+            </colgroup>
+        <thead>
+            <tr>
+                <!-- 列見出しクリックによる並び替え（共通仕様9.1章）：▶列以外の th に sortable を付与する。
+                     data-sort-key は行データの項目名（仮想スクロール時はデータ配列側で並び替えるため） -->
+                <th class="col-select"></th>
+                <th class="col-no required-col sortable" data-sort-key="hyojijun" data-sort-type="number">No<span class="sort-indicator"></span></th>
+                <th class="col-check sortable" data-sort-key="yukoFlg" data-sort-type="checkbox">無効<span class="sort-indicator"></span></th>
+                <th class="col-seizomaker required-col sortable" data-sort-key="seizomakerId">製造メーカー<span class="sort-indicator"></span></th>
+                <th class="col-atsukaikiki-nk required-col sortable" data-sort-key="atsukaikikiNk">取扱機器名<span class="sort-indicator"></span></th>
+                <th class="col-katashiki sortable" data-sort-key="katashiki">型式<span class="sort-indicator"></span></th>
+                <th class="col-kikibunrui required-col sortable" data-sort-key="kikibunruiId">機器分類<span class="sort-indicator"></span></th>
+                <th class="col-ups sortable" data-sort-key="upskokanshuki" data-sort-type="number">UPS交換周期<span class="sort-indicator"></span></th>
+                <th class="col-ctrl-check sortable" data-sort-key="controllerFlg" data-sort-type="checkbox">コントローラ<span class="sort-indicator"></span></th>
+                <th class="col-ctrl-kin sortable" data-sort-key="controllerKin" data-sort-type="number">金額<span class="sort-indicator"></span></th>
+                <th class="col-mitsumori sortable" data-sort-key="mitsumorihyojiFlg" data-sort-type="checkbox">お客様見積非表示<span class="sort-indicator"></span></th>
+                <th class="col-dummy sortable" data-sort-key="dummyFlg" data-sort-type="checkbox">ダミー<span class="sort-indicator"></span></th>
+                <th class="col-biko sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+                <th class="col-dt sortable" data-sort-key="createdDt">登録日時<span class="sort-indicator"></span></th>
+                <th class="col-user sortable" data-sort-key="createdBy">登録者<span class="sort-indicator"></span></th>
+                <th class="col-dt sortable" data-sort-key="lastupdateDt">更新日時<span class="sort-indicator"></span></th>
+                <th class="col-user sortable" data-sort-key="lastupdateBy">更新者<span class="sort-indicator"></span></th>
+            </tr>
+        </thead>
+        <tbody id="atsukaikikiTbody">
+            <tr th:each="row, iter : ${form.atsukaikikiRows}"
+                th:if="${#lists.size(form.atsukaikikiRows) <= 200 or iter.index == 0}"
+                th:with="isPlaceholder=${row.atsukaikikiId == null and (row.rowStatus == null or #strings.isEmpty(row.rowStatus) or 'unchanged' == row.rowStatus)}"
+                th:data-parent-index="${iter.index}"
+                th:data-parent-id="${row.atsukaikikiId}"
+                th:attr="data-is-new=${isPlaceholder ? 'true' : null}"
+                th:classappend="${isPlaceholder ? 'new-row' : (iter.index == form.selectedParentIndex ? 'row-active' : '')}"><td class="col-select"><span class="row-marker" aria-hidden="true"></span><span class="row-resizer" aria-hidden="true"></span></td><td class="col-no"><input type="hidden" th:name="|atsukaikikiRows[${iter.index}].rowStatus|" class="row-status-input" th:value="${row.rowStatus}"><input type="hidden" th:name="|atsukaikikiRows[${iter.index}].tempId|" th:value="${row.tempId}"><input type="hidden" th:name="|atsukaikikiRows[${iter.index}].atsukaikikiId|" th:value="${row.atsukaikikiId}"><input type="hidden" th:name="|atsukaikikiRows[${iter.index}].originalKikibunruiId|" th:value="${row.originalKikibunruiId}"><input type="text" th:name="|atsukaikikiRows[${iter.index}].hyojijun|" class="edit-input hyojijun-input text-right" th:value="${row.hyojijun}" readonly="readonly" style="width: 40px;"></td><td class="col-check"><input type="checkbox" th:name="|atsukaikikiRows[${iter.index}].yukoFlg|" value="1" th:checked="${row.yukoFlg == '1'}"></td><td class="col-seizomaker"><select th:name="|atsukaikikiRows[${iter.index}].seizomakerId|" class="edit-input" data-shared-options="seizomakerId"><option value=""></option><option th:if="${row.seizomakerId != null}" th:value="${row.seizomakerId.stripTrailingZeros().toPlainString()}" th:text="${seizomakerNames[row.seizomakerId.stripTrailingZeros().toPlainString()]}" selected></option></select></td><td class="col-atsukaikiki-nk"><input type="text" th:name="|atsukaikikiRows[${iter.index}].atsukaikikiNk|" class="edit-input" th:value="${row.atsukaikikiNk}" readonly="readonly"></td><td class="col-katashiki"><input type="text" th:name="|atsukaikikiRows[${iter.index}].katashiki|" class="edit-input" th:value="${row.katashiki}" readonly="readonly"></td><td class="col-kikibunrui"><select th:name="|atsukaikikiRows[${iter.index}].kikibunruiId|" class="edit-input" data-shared-options="kikibunruiId"><option value=""></option><option th:if="${row.kikibunruiId != null}" th:value="${row.kikibunruiId.stripTrailingZeros().toPlainString()}" th:text="${kikibunruiNames[row.kikibunruiId.stripTrailingZeros().toPlainString()]}" selected></option></select></td><td class="col-ups"><input type="text" th:name="|atsukaikikiRows[${iter.index}].upskokanshuki|" class="edit-input text-right" th:value="${row.upskokanshuki}" readonly="readonly"></td><td class="col-ctrl-check"><input type="checkbox" th:name="|atsukaikikiRows[${iter.index}].controllerFlg|" value="1"
+                           th:checked="${row.controllerFlg != null and row.controllerFlg.intValue() == 1}"></td><td class="col-ctrl-kin"><input type="text" th:name="|atsukaikikiRows[${iter.index}].controllerKin|" class="edit-input text-right money-input" th:value="${row.controllerKin}" readonly="readonly"></td><td class="col-mitsumori"><input type="checkbox" th:name="|atsukaikikiRows[${iter.index}].mitsumorihyojiFlg|" value="1"
+                           th:checked="${row.mitsumorihyojiFlg != null and row.mitsumorihyojiFlg.intValue() == 1}"></td><td class="col-dummy"><input type="checkbox" th:name="|atsukaikikiRows[${iter.index}].dummyFlg|" value="1"
+                           th:checked="${row.dummyFlg != null and row.dummyFlg.intValue() == 1}"></td><td class="col-biko"><input type="text" th:name="|atsukaikikiRows[${iter.index}].biko|" class="edit-input" th:value="${row.biko}" readonly="readonly"></td><td class="col-dt readonly" th:text="${row.createdDt}"></td><td class="col-user readonly" th:text="${row.createdBy}"></td><td class="col-dt readonly" th:text="${row.lastupdateDt}"></td><td class="col-user readonly" th:text="${row.lastupdateBy}"></td></tr>
+        </tbody>
+            </table>
+            </div>
+        </div>
+
+        <!-- ==================== 子グリッド ==================== -->
+        <div class="section">
+            <div class="section-header">
+                <span class="grid-title">&lt;&lt; 取引先 &gt;&gt;</span>
+                <div class="toolbar">
+                    <button type="button" id="btnDeleteKosei" class="btn btn-danger" th:disabled="${!isUpdateAuthority}">行削除</button>
+                </div>
+            </div>
+
+            <div class="grid-container grid-scroll-child">
+            <!-- data-frozen-cols：▶・No・取引先の3列を横スクロール時に固定する／data-no-fill：最終列（更新者）を広げない -->
+            <table class="data-grid" id="koseiGrid" style="visibility:hidden;" data-frozen-cols="3" data-no-fill>
+            <colgroup>
+            <col style="width:22px;"/>
+            <col style="width:50px;"/>
+            <col style="width:250px;"/>
+            <col style="width:120px;"/>
+            <col style="width:105px;"/>
+            <col style="width:90px;"/>
+            <col style="width:114px;"/>
+            <col style="width:610px;"/><!-- 備考（305px→2倍） -->
+            <col style="width:115px;"/>
+            <col style="width:200px;"/><!-- 登録者（100px→2倍） -->
+            <col style="width:115px;"/>
+            <col style="width:200px;"/><!-- 更新者（登録者と同じ幅） -->
+            </colgroup>
+        <thead>
+            <tr>
+                <!-- 列見出しクリックによる並び替え（共通仕様9.1章）：▶列以外の th に sortable を付与する -->
+                <th class="col-select"></th>
+                <th class="col-no required-col sortable" data-sort-key="hyojijun" data-sort-type="number">No<span class="sort-indicator"></span></th>
+                <th class="col-torihikisaki required-col sortable" data-sort-key="torihikisakiId">取引先<span class="sort-indicator"></span></th>
+                <th class="col-maker-dt sortable" data-sort-key="makerhosyuDt">メーカー保守日<span class="sort-indicator"></span></th>
+                <th class="col-keiyaku sortable" data-sort-key="keiyakukanokikan">契約可能期間<span class="sort-indicator"></span></th>
+                <th class="col-kisanbi sortable" data-sort-key="kisanbiKbn">起算日区分<span class="sort-indicator"></span></th>
+                <th class="col-hosyu-check sortable" data-sort-key="hosyukeiyakutaisyoFlg" data-sort-type="checkbox">保守契約対象外<span class="sort-indicator"></span></th>
+                <th class="col-biko-child sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+                <th class="col-dt sortable" data-sort-key="createdDt">登録日時<span class="sort-indicator"></span></th>
+                <th class="col-user sortable" data-sort-key="createdBy">登録者<span class="sort-indicator"></span></th>
+                <th class="col-dt sortable" data-sort-key="lastupdateDt">更新日時<span class="sort-indicator"></span></th>
+                <th class="col-user sortable" data-sort-key="lastupdateBy">更新者<span class="sort-indicator"></span></th>
+            </tr>
+        </thead>
+        <tbody id="koseiTbody">
+            <tr th:each="k, iter : ${form.koseiRows}"
+                th:with="isPlaceholder=${k.atsukaikikikoseiId == null and (k.rowStatus == null or #strings.isEmpty(k.rowStatus) or 'unchanged' == k.rowStatus)}"
+                th:attr="data-is-new=${isPlaceholder ? 'true' : null}"
+                th:classappend="${isPlaceholder ? 'new-row' : ''}">
+
+                <!-- No. セル（Part 3.2.2: 編集可能なnumber入力に変更） -->
+                <td class="col-select"><span class="row-marker" aria-hidden="true"></span><span class="row-resizer" aria-hidden="true"></span></td>
+
+                <td class="col-no">
+                    <input type="hidden" th:name="|koseiRows[${iter.index}].rowStatus|" class="row-status-input" th:value="${k.rowStatus}">
+                    <input type="hidden" th:name="|koseiRows[${iter.index}].tempId|" th:value="${k.tempId}">
+                    <input type="hidden" th:name="|koseiRows[${iter.index}].tempParentId|" th:value="${k.tempParentId}">
+                    <input type="hidden" th:name="|koseiRows[${iter.index}].atsukaikikikoseiId|" th:value="${k.atsukaikikikoseiId}">
+                    <input type="hidden" th:name="|koseiRows[${iter.index}].atsukaikikiId|" th:value="${k.atsukaikikiId}">
+                    <input type="hidden" th:name="|koseiRows[${iter.index}].originalMakerhosyuDt|" th:value="${k.originalMakerhosyuDt}">
+                    <!-- Part 3.2.2: hyojijun を編集可能な input に。
+                         【修正】type="number" は数値以外を入力すると値が空になり「Noは数値で入力してください。」の判定・
+                         編集前の値への戻し（新MCM用_一部共通 1章）ができず、キャレット操作も効かないため、
+                         取扱機器グリッドのNoと同じ type="text" にする。
+                         inputmode は付けない（Windows の Chrome/Edge でIMEが半角英数字に切り替わるため。VB版はIMEを切り替えない） -->
+                    <input type="text" th:name="|koseiRows[${iter.index}].hyojijun|" class="edit-input hyojijun-input text-right" th:value="${k.hyojijun}" readonly="readonly" style="width: 40px;">
+                </td>
+
+                <!-- 取引先 -->
+                <td class="col-torihikisaki">
+                    <!-- 【性能改善】行には空＋選択中の1件だけを持たせ、候補は開く時に #mcm0018TorihikisakiSource から展開する -->
+                    <select th:name="|koseiRows[${iter.index}].torihikisakiId|" class="edit-input" data-shared-options="torihikisakiId">
+                        <option value=""></option>
+                        <option th:if="${k.torihikisakiId != null and torihikisakiNames != null and torihikisakiNames.containsKey(k.torihikisakiId.stripTrailingZeros().toPlainString())}"
+                                th:value="${k.torihikisakiId.stripTrailingZeros().toPlainString()}"
+                                th:text="${torihikisakiNames[k.torihikisakiId.stripTrailingZeros().toPlainString()]}" selected></option>
+                    </select>
+                </td>
+
+                <!-- メーカー保守日（MCM0013U準拠：type=text + yyyy/MM/dd。
+                     type=date はブラウザ標準の yyyy-MM-dd 形式でしか値をやり取りできず、
+                     サーバー側の DateTimeFormatter（yyyy/MM/dd）とパース形式が不一致になり、
+                     さらに未入力時に不要な「年/月/日」プレースホルダが表示され、他の日付項目
+                     （MCM0013U等）とも入力方式が異なっていた。） -->
+                <td class="col-maker-dt">
+                    <input type="text" th:name="|koseiRows[${iter.index}].makerhosyuDt|" class="edit-input" th:value="${k.makerhosyuDt}" readonly="readonly" style="width:85px;">
+                </td>
+
+                <!-- 契約可能期間 -->
+                <td class="col-keiyaku">
+                    <input type="text" th:name="|koseiRows[${iter.index}].keiyakukanokikan|" class="edit-input" th:value="${k.keiyakukanokikan}" readonly="readonly">
+                </td>
+
+                <!-- 起算日区分 -->
+                <td class="col-kisanbi">
+                    <select th:name="|koseiRows[${iter.index}].kisanbiKbn|" class="edit-input">
+                        <option th:each="kk : ${kisanbiKbnList}" th:value="${kk.value}" th:text="${kk.label}"
+                                th:selected="${k.kisanbiKbn != null and #strings.equals(k.kisanbiKbn, kk.value)}"></option>
+                    </select>
+                </td>
+
+                <!-- 保守契約対象外 -->
+                <td class="col-hosyu-check">
+                    <input type="checkbox" th:name="|koseiRows[${iter.index}].hosyukeiyakutaisyoFlg|" value="1"
+                           th:checked="${k.hosyukeiyakutaisyoFlg != null and k.hosyukeiyakutaisyoFlg.intValue() == 1}">
+                </td>
+
+                <!-- 備考 -->
+                <td class="col-biko-child">
+                    <input type="text" th:name="|koseiRows[${iter.index}].biko|" class="edit-input" th:value="${k.biko}" readonly="readonly">
+                </td>
+
+                <!-- 日時系（read-only） -->
+                <td class="col-dt readonly" th:text="${k.createdDt}"></td>
+                <td class="col-user readonly" th:text="${k.createdBy}"></td>
+                <td class="col-dt readonly" th:text="${k.lastupdateDt}"></td>
+                <td class="col-user readonly" th:text="${k.lastupdateBy}"></td>
+            </tr>
+        </tbody>
+            </table>
+            </div>
+        </div>
+
+        <!-- JSに渡すデータ -->
+        <script th:inline="javascript">
+            /*<![CDATA[*/
+            /* 【性能改善】200件超は仮想スクロールを使用し、JSONデータのみ渡して初期DOM生成を1行に抑える */
+            window.__atsukaikikiRows = /*[[${form.atsukaikikiRows != null and #lists.size(form.atsukaikikiRows) > 200 ? form.atsukaikikiRows : null}]]*/ null;
+            window.__parentSelectedIndex = /*[[${form.selectedParentIndex}]]*/ 0;
+            window.__koseiRowsMap = /*[[${form.koseiRowsMap}]]*/ {};
+            window.__selectedAtsukaikikiId = /*[[${form.selectedAtsukaikikiId}]]*/ null;
+            /*]]>*/
+        </script>
+
+        <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btnUpdate" th:disabled="${!isUpdateAuthority}">登録</button>
+        </div>
+    </form>
+
+    <!-- 取引先候補の原本（name なし・disabled・フォーム外のため送信されない）。
+         子グリッドの各行は選択中の1件だけを持ち、プルダウンを開く時にここから展開する。 -->
+    <select id="mcm0018TorihikisakiSource" hidden disabled aria-hidden="true">
+        <option value=""></option>
+        <option th:each="t : ${torihikisakiList}" th:value="${t.TORIHIKISAKI_ID}" th:text="${t.TORIHIKISAKI_NK}"></option>
+    </select>
+
+    <!-- ============================================================ -->
+    <!-- ミニダイアログ（MCM0015U 準拠。ID は mcm0018u.js と互換）      -->
+    <!-- ============================================================ -->
+    <div id="customDialogOverlay" class="mini-dialog-overlay">
+        <div class="mini-dialog" role="dialog" aria-modal="true">
+            <div class="mini-dialog-head">
+                <span id="customDialogTitle"></span>
+                <button type="button" class="mini-close" id="customDialogCloseX" aria-label="閉じる">&times;</button>
+            </div>
+            <div class="mini-dialog-body">
+                <span id="customDialogIcon" class="mini-icon"></span>
+                <div id="customDialogMessage" class="mini-msg"></div>
+            </div>
+            <div class="mini-dialog-foot">
+                <button type="button" id="customDialogOkBtn">OK</button>
+                <button type="button" id="customDialogCancelBtn" style="display:none;">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- v を更新：仮想スクロール・オンデマンド取得対応のため、ブラウザに古いJSが残らないようにする -->
+    <script th:src="@{/js/mcm0018u-virtual.js(v=20261207-perf)}"></script>
+    <!-- v を更新：mcm0018u.js を変更したため、ブラウザに古いJSが残らないようにする -->
+    <script th:src="@{/js/mcm0018u.js(v=20261207-perf)}" src="../js/mcm0018u.js"></script>
+
+    <script>
+        /* ===== 閉じる（MCM0015U 準拠：変更があるときだけ確認ダイアログ） ===== */
+        (function () {
+            var link = document.getElementById("btnCloseLink");
+            if (!link) return;
+            link.addEventListener("click", function (e) {
+                var href = link.getAttribute("href");
+                /* 変更が無ければ確認せずそのまま遷移（MCM0015U 準拠） */
+                var dirty = (typeof window.hasUnsavedChanges === "function") ? window.hasUnsavedChanges() : false;
+                if (!dirty) { return; }
+                e.preventDefault();
+                var MSG = "データが変更されています。破棄されますがよろしいですか？";
+                // 【不具合修正】メニューからtarget="_blank"で開いたタブの場合はタブを閉じる。
+                var navigate = function () { window.McmCommon ? window.McmCommon.closeOrNavigate(href) : (window.location.href = href); };
+                /* 共通の確認ダイアログ（タイトル「確認」＋○に？アイコン）を使う */
+                if (typeof window.customConfirmMcm === "function") {
+                    window.customConfirmMcm(MSG, navigate);
+                    return;
+                }
+                if (window.confirm(MSG)) { navigate(); }
+            });
+        })();
+
+        /* 行選択(tr.selected-row)／▶マーカー(tr.row-active) の付け替えは
+           mcm0018u.js の bindRowSelectByMarker() に一元化した。 */
+        /*
+         * ===== 検索後の再表示で列幅を維持する（VB版準拠） =====
+         * 検索ボタンの送信直前（Mcm0018Performance.submitSearch）に各グリッドの列幅を sessionStorage（mcm0018uColWidths）へ保存し、
+         * 再表示後の setupColumnResize で1回だけ使って削除する。
+         * F5 等の再読み込み・画面の開き直しでは保存していないため、初期幅で表示する。
+         */
+        var COL_WIDTH_STORAGE_KEY = "mcm0018uColWidths";
+        var restoredColWidths = (function () {
+            var raw = null;
+            try { raw = sessionStorage.getItem(COL_WIDTH_STORAGE_KEY); sessionStorage.removeItem(COL_WIDTH_STORAGE_KEY); } catch (ev) { return {}; }
+            if (!raw) return {};
+            try { return JSON.parse(raw) || {}; } catch (ev) { return {}; }
+        })();
+        window.saveMcm0018ColumnWidths = function () {
+            try {
+                var saved = {};
+                ["#atsukaikikiGrid", "#koseiGrid"].forEach(function (sel) {
+                    var t = document.querySelector(sel);
+                    if (!t) return;
+                    saved[sel] = Array.prototype.map.call(t.querySelectorAll("colgroup col"), function (col) { return parseFloat(col.style.width) || 0; });
+                });
+                sessionStorage.setItem(COL_WIDTH_STORAGE_KEY, JSON.stringify(saved));
+            } catch (ev) { /* sessionStorage不可時は無視（列幅の引き継ぎ失敗は致命的ではない） */ }
+        };
+
+        /*
+         * ===== 検索欄「機器分類」の選択肢一覧（見た目のみ製造メーカーの一覧に合わせる） =====
+         * 値・送信・change イベントは従来どおり select（#searchKikibunruiId）が持つ。
+         * 一覧を開く操作（クリック・Alt+↓・F4・Space）の時だけ、ブラウザ標準の一覧の代わりに #searchKikibunruiList を表示する。
+         * 閉じている時の ↑↓ キーによる値の切替はブラウザ標準のまま。
+         */
+        document.addEventListener("DOMContentLoaded", function () {
+            var sel = document.getElementById("searchKikibunruiId");
+            var list = document.getElementById("searchKikibunruiList");
+            if (!sel || !list) return;
+            var items = Array.prototype.map.call(sel.options, function (opt, i) {
+                var li = document.createElement("li");
+                li.id = "searchKikibunruiOpt" + i;
+                li.setAttribute("role", "option");
+                li.dataset.value = opt.value;
+                if (opt.value === "") li.innerHTML = "&nbsp;"; else li.textContent = opt.textContent;
+                list.appendChild(li);
+                return li;
+            });
+            function isOpen() { return !list.hidden; }
+            function setActive(li) {
+                items.forEach(function (o) { o.classList.remove("active"); o.removeAttribute("aria-selected"); });
+                if (li) { li.classList.add("active"); li.setAttribute("aria-selected", "true"); li.scrollIntoView({ block: "nearest" }); }
+            }
+            function open() {
+                list.hidden = false;
+                setActive(items.find(function (li) { return li.dataset.value === sel.value; }) || items[0]);
+            }
+            function close() { list.hidden = true; setActive(null); }
+            function choose(li) {
+                if (li && sel.value !== li.dataset.value) {
+                    sel.value = li.dataset.value;
+                    sel.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+                close();
+            }
+            sel.addEventListener("mousedown", function (e) {
+                if (e.button !== 0 || sel.disabled) return;
+                e.preventDefault();               /* ブラウザ標準の一覧を出さない */
+                sel.focus();
+                if (isOpen()) close(); else open();
+            });
+            sel.addEventListener("keydown", function (e) {
+                var k = e.key;
+                if (!isOpen()) {
+                    if ((e.altKey && (k === "ArrowDown" || k === "ArrowUp")) || k === "F4" || k === " ") { e.preventDefault(); open(); }
+                    return;                         /* それ以外（↑↓での値の切替等）はブラウザ標準 */
+                }
+                var idx = items.findIndex(function (li) { return li.classList.contains("active"); });
+                if (k === "ArrowDown") { e.preventDefault(); setActive(items[Math.min(idx + 1, items.length - 1)]); }
+                else if (k === "ArrowUp") { e.preventDefault(); setActive(items[Math.max(idx - 1, 0)]); }
+                else if (k === "Enter" || (e.altKey && (k === "ArrowDown" || k === "ArrowUp")) || k === "F4") { e.preventDefault(); choose(items[idx]); }
+                else if (k === "Tab") { choose(items[idx]); }
+                else if (k === "Escape") { e.preventDefault(); close(); }
+                else { e.preventDefault(); }
+            });
+            sel.addEventListener("blur", close);
+            /* mousedown で確定（blur より先に処理し、select のフォーカスを維持） */
+            list.addEventListener("mousedown", function (e) {
+                e.preventDefault();
+                var li = e.target.closest("li");
+                if (li) choose(li);
+            });
+        });
+
+        /* ===== 列幅調整（リサイズ）機能 / MCM0015U 準拠 ===== */
+        function setupColumnResize(tableSel) {
+            var table = document.querySelector(tableSel);
+            if (!table) return;
+            var cols = table.querySelectorAll("colgroup col");
+            var ths  = table.querySelectorAll("thead th");
+            if (!cols.length || cols.length !== ths.length) { table.style.visibility = "visible"; return; }
+            var baseWidths = [];
+            for (var i = 0; i < cols.length; i++) {
+                baseWidths.push(parseFloat(cols[i].style.width) || 80);
+            }
+            var LAST = cols.length - 1;
+            /* ★data-no-fill 指定のグリッドは、画面幅が余っても最終列（更新者）を広げず初期幅のまま表示する（MCM0016U・MCM0017U準拠） */
+            var noFill = table.hasAttribute("data-no-fill");
+            /*
+             * ★data-frozen-cols 指定のグリッドは、先頭から指定列数を横スクロール時に固定する（共通仕様5.7章／MCM0017U準拠）。
+             *   列幅はユーザーが変更できるため、各固定列の left 値（先行する固定列幅の累積）を列幅の変更に合わせて計算し直す。
+             */
+            var frozen = parseInt(table.getAttribute("data-frozen-cols"), 10) || 0;
+            var frozenStyle = null;
+            function updateFrozen() {
+                if (!frozen || !table.id) { return; }
+                if (!frozenStyle) {
+                    frozenStyle = document.createElement("style");
+                    document.head.appendChild(frozenStyle);
+                }
+                var css = "", left = 0;
+                for (var i = 0; i < frozen && i < cols.length; i++) {
+                    /* td／th だけを数える（:nth-of-type） */
+                    css += "#" + table.id + " tr > th:nth-of-type(" + (i + 1) + "), #" + table.id + " tr > td:nth-of-type(" + (i + 1) + ") { left: " + left + "px; }\n";
+                    left += parseFloat(cols[i].style.width) || 0;
+                }
+                frozenStyle.textContent = css;
+                /* キー移動時の scrollIntoView で、移動先セルが固定列の下に隠れないようにする */
+                if (table.parentElement) { table.parentElement.style.scrollPaddingLeft = left + "px"; }
+            }
+            /* 現在の列幅から、表の幅・取扱機器グリッドの行の列定義（--mcm-column-widths）・列固定の位置を更新する */
+            function syncWidths() {
+                var total = 0;
+                for (var i = 0; i < cols.length; i++) { total += parseFloat(cols[i].style.width) || 0; }
+                table.style.width = total + "px";
+                table.style.setProperty("--mcm-column-widths", Array.from(cols, function (col) { return col.style.width; }).join(" "));
+                updateFrozen();
+            }
+            function applyWidths(ws) {
+                for (var i = 0; i < cols.length; i++) {
+                    cols[i].style.width = ws[i] + "px";
+                }
+                syncWidths();
+            }
+            function fitInitial() {
+                var ws = baseWidths.slice();
+                var total = 0;
+                for (var i = 0; i < ws.length; i++) { total += ws[i]; }
+                var wrap = table.parentElement;
+                var avail = wrap ? wrap.clientWidth : 0;
+                if (avail > total && !noFill) { ws[LAST] += (avail - total); }
+                applyWidths(ws);
+                table.style.visibility = "visible";
+            }
+            /* 検索前に保存した列幅があれば、その幅で表示する（列数が一致する場合のみ） */
+            var keep = restoredColWidths[tableSel];
+            if (keep && keep.length === cols.length && keep.every(function (w) { return w >= 5; })) {
+                applyWidths(keep);
+                table.style.visibility = "visible";
+            } else {
+                fitInitial();
+            }
+            var rt = null;
+            window.addEventListener("resize", function () {
+                if (rt) { clearTimeout(rt); }
+                rt = setTimeout(fitInitial, 100);
+            });
+            for (var c = 0; c < ths.length; c++) {
+                (function (idx) {
+                    var th = ths[idx];
+                    if (th.querySelector(".col-resizer")) return;
+                    var grip = document.createElement("span");
+                    grip.className = "col-resizer";
+                    th.appendChild(grip);
+                    grip.addEventListener("mousedown", function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        var startX = e.clientX;
+                        var startW = parseFloat(cols[idx].style.width) || th.offsetWidth;
+                        document.body.classList.add("col-resizing");
+                        function onMove(ev) {
+                            var w = startW + (ev.clientX - startX);
+                            /* 列の最小幅は5px（共通仕様5.8章／VB版 DataGridView の既定 MinimumWidth に合わせる） */
+                            if (w < 5) { w = 5; }
+                            cols[idx].style.width = w + "px";
+                            syncWidths();
+                        }
+                        function onUp() {
+                            document.body.classList.remove("col-resizing");
+                            document.removeEventListener("mousemove", onMove);
+                            document.removeEventListener("mouseup", onUp);
+                        }
+                        document.addEventListener("mousemove", onMove);
+                        document.addEventListener("mouseup", onUp);
+                    });
+                })(c);
+            }
+        }
+
+        /* ===== 2クリック編集 + キーボード操作 / MCM0015U 準拠・MCM0016U／MCM0017U準拠 =====
+         * 既存の clearSel / setActiveRow と名前衝突しないよう関数スコープで分離。
+         */
+        function setupTwoClickEdit(gridSel) {
+            var table = document.querySelector(gridSel);
+            if (!table) return;
+            var tbody = table.querySelector("tbody");
+            if (!tbody) return;
+            var selTd = null;
+            var editing = null;
+            /* 【性能改善】readonly を外した入力だけを覚え、編集終了時はそれだけを readonly に戻す */
+            var unlockedInputs = new Set();
+            tbody.addEventListener("focusin", function (e) {
+                if (e.target.matches && e.target.matches("input.edit-input") && !e.target.readOnly) unlockedInputs.add(e.target);
+            });
+            var lastRow = null;    /* 最後に触った行（MCM0015U 準拠） */
+			var lastTd = null;
+            var guardedRow = null;
+
+            /* 前後の行（取扱機器グリッドの仮想スクロール時は、データ配列上の前後の行を表示して返す） */
+            function nextGridRow(tr, direction) {
+                if (tbody.id === 'atsukaikikiTbody' && window.Mcm0018VirtualGrid) return window.Mcm0018VirtualGrid.neighbor(tr, direction);
+                return direction > 0 ? tr.nextElementSibling : tr.previousElementSibling;
+            }
+            function isCellTd(td) {
+                return td && td.querySelector &&
+                    (td.querySelector(".edit-input") || td.querySelector("input[type=checkbox]"));
+            }
+            /*
+             * ★キー移動の対象セル（MCM0016U・MCM0017U準拠）。入力セルに加え、参照のみの監査列（登録日時等・td.readonly）も
+             *   選択のみ可能とする。▶列は対象外（▶列へはクリックでのみ移動する）。
+             */
+            function isNavTd(td) {
+                return !!(td && td.tagName === "TD" && !td.classList.contains("col-select")
+                    && (isCellTd(td) || td.classList.contains("readonly")));
+            }
+            /* 削除保留で非表示（display:none）になっている行は移動対象外 */
+            function isVisibleRow(tr) { return !!(tr && tr.style.display !== "none"); }
+            /* テキスト入力はテンプレート/生成時点で既定 readonly（矢印キー移動を効かせるため / MCM0015U 準拠） */
+            /*
+             * ★選択中セルの入力欄の「待機状態」（readonly を外し、フォーカスだけ当てた状態／MCM0017U準拠）。
+             *   IME（日本語入力）は readonly の入力欄では働かないため、選択状態で文字キーを押すと
+             *   1文字目だけ IME を通らない半角英字で入力されていた。選択中から編集できる状態にしておき、
+             *   入力が始まった時点で既存の値を消して編集を開始する（入力自体はブラウザ／IMEに任せる）。
+             */
+            var armed = null;
+            var armStarting = false;
+            function arm(td) {
+                disarm();
+                var inp = td ? td.querySelector("input.edit-input") : null;
+                if (!inp || inp.type !== "text" || inp.disabled) return null;
+                inp.removeAttribute("readonly");
+                unlockedInputs.add(inp);
+                armed = inp;
+                return inp;
+            }
+            function disarm() {
+                /* 待機状態から編集を始める途中は readonly に戻さない（押したキーの IME 処理が取り消されるため） */
+                if (armed && armed !== editing && !armStarting) { armed.readOnly = true; }
+                armed = null;
+            }
+            /* 待機中の入力欄で入力が始まった：既存の値を消して編集開始（既定の文字入力は止めない） */
+            function beginOverwriteFromArmed() {
+                if (!armed || !selTd || editing) return false;
+                var td = selTd;
+                var inp = armed;
+                armStarting = true;
+                try { startEdit(td, "", false, true); } finally { armStarting = false; }
+                if (editing === inp) return true;
+                /* 行移動時の必須チェック等で編集開始が止められた場合は入力させない */
+                inp.readOnly = true;
+                return false;
+            }
+            /* 待機中の入力欄に、キー以外（右クリック貼り付け・ドロップ・IME等）で入力されようとした場合の制御 */
+            table.addEventListener("beforeinput", function (e) {
+                if (!armed || e.target !== armed || editing) return;
+                var t = e.inputType || "";
+                if (t === "insertText" || t === "insertCompositionText" || t === "insertFromPaste" || t === "insertFromDrop") {
+                    if (!beginOverwriteFromArmed() && e.cancelable) e.preventDefault();
+                    return;
+                }
+                /* 削除・元に戻す等で待機中の値が変わらないようにする */
+                if (e.cancelable) e.preventDefault();
+            }, true);
+            /* 【性能改善】全セル検索をやめ、選択中のセル(selTd)だけを解除する */
+            function clearCellSel() {
+                if (selTd) selTd.classList.remove("cell-selected");
+                selTd = null;
+                disarm();
+            }
+            /* 行選択グレー(tr.selected-row)をこのグリッド内から解除（保持している1行だけ） */
+            function clearRowSelected() {
+                window.Mcm0018Performance.markSelected(tbody, null);
+            }
+            /* 【性能改善】全入力(数万件)への readonly 再設定をやめ、編集で外した入力だけを戻す */
+            function stopEdit() {
+                /* ★No欄に半角数字以外・空白が入力されていたら、直前の正しい値へ戻してエラーを表示する（VB版準拠） */
+                if (editing && typeof window.revertInvalidNo === "function") { window.revertInvalidNo(editing); }
+                var previous = editing; editing = null;
+                if (previous) { try { previous.blur(); } catch (ev) { } }
+                if (previous && previous.matches && previous.matches("input.edit-input")) previous.readOnly = true;
+                unlockedInputs.forEach(function (i) { i.readOnly = true; });
+                unlockedInputs.clear();
+                try { var s = window.getSelection(); if (s && s.rangeCount) s.removeAllRanges(); } catch (ev) { }
+            }
+            /*
+             * ★行の入力欄に記憶している編集前の値（__editOrigValue）を消す。
+             *   仮想スクロールの親行は行（DOM）を使い回すため、別の行で記憶した値が残り、
+             *   必須エラー時に別の行の値へ戻してしまわないよう、別の行へ移った時点で消す。
+             */
+            function clearEditOrig(tr) {
+                if (!tr || !tr.querySelectorAll) return;
+                tr.querySelectorAll(".edit-input").forEach(function (el) { el.__editOrigValue = undefined; });
+            }
+            /* 未入力の必須項目があるときにエラーを表示する共通処理 */
+            function showRequiredError(tr) {
+                var msg = (typeof window.buildRequiredMsg === "function" && typeof window.getMissingLabelsForRow === "function")
+                    ? window.buildRequiredMsg(window.getMissingLabelsForRow(tr))
+                    : "未入力の必須項目があります。";
+                /* ★必須欄を消した場合（Delete・Backspace・空の選択肢等）は、メッセージは消す前の状態で作り（上記）、
+                     表示後に欄を編集前の値へ戻す（共通仕様5.3章／MCM0017U準拠）。戻せない欄はエラー色で残す */
+                var back = (typeof window.revertRequiredErrorInputs === "function") ? window.revertRequiredErrorInputs(tr) : null;
+                if (typeof window.customAlertMcm === "function") { window.customAlertMcm(msg, "input"); }
+                else { window.alert(msg); }
+                var fm = back || tr.querySelector(".field-error");
+                if (fm) { try { fm.removeAttribute("readonly"); fm.focus({ preventScroll: true }); } catch (ev) { } }
+            }
+            /*
+             * ★同じ行の中で別のセルへ移る時の必須チェック（共通仕様5.3章：必須チェックはセル移動時にも行う／MCM0017U準拠）。
+             *   入力済みだった必須欄の値を消して（Delete・Backspace・空の選択肢等）別のセルへ移る場合は、
+             *   同じ行でもエラーを表示し、消す前の値へ戻して移動を止める。
+             *   対象は離れるセル（編集中の欄、無ければ選択中のセルの欄）。判定と戻しは mcm0018u.js の revertLeaveCellRequired。
+             */
+            function guardLeaveCellRequired(nextTd) {
+                var cur = editing || (selTd ? selTd.querySelector(".edit-input") : null);
+                if (!cur || !lastRow || !document.body.contains(lastRow)) return true;
+                if (cur.closest("tr") !== lastRow) return true;
+                if (nextTd && cur.closest("td") === nextTd) return true;
+                if (typeof window.revertLeaveCellRequired !== "function") return true;
+                var msg = window.revertLeaveCellRequired(lastRow, cur);
+                if (!msg) return true;
+                if (typeof window.customAlertMcm === "function") { window.customAlertMcm(msg, "input"); }
+                else { window.alert(msg); }
+                try { cur.removeAttribute("readonly"); cur.focus({ preventScroll: true }); } catch (ev) { }
+                return false;
+            }
+            /* 前に触った行に「一部入力あり＆必須未入力」があればエラーを出して移動を止める（MCM0015U 準拠） */
+            function guardLeaveRow(nextTr, nextTd) {
+                /* ★同じ行の中で別のセルへ移る場合は、離れるセルの必須チェックだけ行う（MCM0017U準拠） */
+                if (lastRow && nextTr && lastRow === nextTr) return guardLeaveCellRequired(nextTd);
+                if (nextTr && nextTr === guardedRow) return true;
+                if (!lastRow || !nextTr || lastRow === nextTr) return true;
+                if (!document.body.contains(lastRow)) return true;
+                if (typeof window.validateRowRequired !== "function") return true;
+                if (window.validateRowRequired(lastRow, true)) { guardedRow = nextTr; return true; }
+                showRequiredError(lastRow);
+                return false;
+            }
+			/*
+			 * ★追加: メーカー保守日セルを離れる（別セルへ移動する）時点で書式チェックを行う。
+			 *   既存の guardLeaveRow（No/取引先などの必須項目・行単位）とは別に、
+			 *   このセル固有でチェックする。従来はここでチェックされず、登録ボタン押下時
+			 *   まで不正な書式が検知されなかった（チケット記載の不具合の原因）。
+			 */
+			function guardLeaveMakerHosyuDateCell(nextTd) {
+			    if (!lastTd || lastTd === nextTd || !document.body.contains(lastTd)) return true;
+			    if (!lastTd.classList.contains("col-maker-dt")) return true;
+			    if (typeof window.validateMakerHosyuDateForRow !== "function") return true;
+			    return window.validateMakerHosyuDateForRow(lastTd.closest("tr"), true);
+			}
+
+			/* 行削除後に削除行の1つ上のセルを選択するため、mcm0018u.js の行削除処理から呼べるようにする（VB版準拠） */
+			tbody.__selectTd = function (td) { selectTd(td); };
+			function selectTd(td) {
+			    if (!td) return;
+			    /* ★離れる前に、編集中のNo欄の数値チェック（不正・空白なら直前の正しい値に戻す）を行単位のチェックより先に行う */
+			    if (editing && typeof window.revertInvalidNo === "function") { window.revertInvalidNo(editing); }
+			    var tr = td.closest("tr");
+			    /* 新規行を編集した状態で他のセルへ移った場合は必須チェックエラー */
+			    if (!guardLeaveRow(tr, td)) return;
+			    /* ★追加: メーカー保守日セルを離れる場合の書式チェック */
+			    if (!guardLeaveMakerHosyuDateCell(td)) return;
+			    clearRowSelected();
+			    stopEdit();
+			    clearCellSel();
+			    selTd = td;
+			    td.classList.add("cell-selected");
+			    /* 前に触った新規行が「No以外空」なら自動採番した No を消す（MCM0015U 準拠） */
+			    if (lastRow && lastRow !== tr && typeof clearAutoNoIfUntouched === "function") { clearAutoNoIfUntouched(lastRow); }
+			    if (lastRow !== tr) { clearEditOrig(tr); }
+			    lastRow = tr;
+			    lastTd = td;
+			    /* 新規行を選択したら前行 No + 1 を自動採番（MCM0015U 準拠） */
+			    if (typeof assignNoForRow === "function") { assignNoForRow(tr); }
+			    /* 行が変わる場合は、マウスで行をクリックした時と同じ行切替処理（子グリッドの切替を含む）を通す */
+			    if (tr && tbody.id === "atsukaikikiTbody" && typeof window.selectMcm0018ParentRow === "function") {
+                    window.selectMcm0018ParentRow(tr, false);
+                } else if (tr) { window.Mcm0018Performance.markActive(tr); }
+			    /* ★テキスト入力欄は readonly を外して待機させてからフォーカスする（IMEを1文字目から効かせる） */
+			    arm(td);
+			    var f = td.querySelector(".edit-input") || td.querySelector("input[type=checkbox]");
+			    if (!f) {
+			        /* ★入力欄の無い監査列は、セル自体にフォーカスを当ててキー操作の起点にする（MCM0016U準拠） */
+			        if (!td.hasAttribute("tabindex")) { td.tabIndex = -1; }
+			        f = td;
+			    }
+			    try { f.focus({ preventScroll: true }); } catch (ev) { f.focus(); }
+			}
+            /* 編集開始。typedChar があればその文字で上書き開始。caretEnd=true（F2）は既存の値を残してキャレットを末尾に置く */
+			function startEdit(td, typedChar, caretEnd, fromArmed) {
+			    if (!td) return;
+			    var inp = td.querySelector(".edit-input");
+			    /* ★別セルの編集から移る場合は、先に編集中のNo欄の数値チェックを行う */
+			    if (editing && editing !== inp && typeof window.revertInvalidNo === "function") { window.revertInvalidNo(editing); }
+			    var trE = td.closest("tr");
+			    /* ★別の行の編集を始める場合は、その行に残っている編集前の値の記憶を消す（仮想スクロールで使い回した行に別の行の値が残らないようにする） */
+			    if (trE && trE !== lastRow) { clearEditOrig(trE); }
+			    /* ★Escで編集前の値に戻せるよう、編集開始前の値を記憶する（共通仕様5.2章）。プルダウン（select.edit-input）も同様 */
+			    if (inp) { inp.__editOrigValue = inp.value; }
+			    /* 新規行を編集した状態で他の行を触った場合は必須チェックエラー（MCM0015U 準拠） */
+			    if (!guardLeaveRow(trE, td)) return;
+			    /* ★追加: メーカー保守日セルを離れる場合の書式チェック */
+			    if (!guardLeaveMakerHosyuDateCell(td)) return;
+			    if (!inp || inp.disabled) return;
+			    if (lastRow && lastRow !== trE && typeof clearAutoNoIfUntouched === "function") { clearAutoNoIfUntouched(lastRow); }
+			    lastRow = trE;   /* 編集した行を記録（MCM0015U 準拠） */
+			    lastTd = td;
+			    clearRowSelected();
+			    clearCellSel();
+                /* MCM0015U 準拠: 編集開始時はセル選択グレーを付けない（clearCellSel のみ） */
+                if (inp.tagName === "SELECT") {
+                    /* 共有候補のプルダウンは編集開始時に全候補を展開する（フォーカスだけでは展開しない） */
+                    window.Mcm0018Performance.expandOptions(inp);
+                    editing = inp;
+                    try { inp.focus({ preventScroll: true }); } catch (ev) { inp.focus(); }
+                    return;
+                }
+                inp.removeAttribute("readonly");
+                unlockedInputs.add(inp);
+                editing = inp;
+                armed = null;
+                if (typedChar != null) {
+                    inp.value = typedChar;
+                    try { inp.dispatchEvent(new Event("input", { bubbles: true })); } catch (ev) { }
+                }
+                /* ★待機状態からの入力開始は、入力中の文字（IME変換中を含む）をブラウザに任せるため、
+                     フォーカス・キャレット位置を後から触らない（触ると変換中の文字が確定・消失するため） */
+                if (fromArmed) return;
+                setTimeout(function () {
+                    try { inp.focus({ preventScroll: true }); } catch (ev) { inp.focus(); }
+                    if (typedChar != null || caretEnd) {
+                        var L = inp.value.length;
+                        try { inp.setSelectionRange(L, L); } catch (ev) { }
+                    } else {
+                        try { inp.select(); } catch (ev) { }
+                    }
+                }, 0);
+            }
+
+            /* === ROW-DESELECT-GUARD / MCM0015U 準拠 ===
+             * 「行選択グレー(tr.selected-row)」と「セル選択グレー(td.cell-selected)」を排他にする。
+             * ・最左の▶列(td.col-select)以外を押した → 行選択グレーを解除
+             * ・▶列 または 入力欄を持たないセル（監査列・チェックボックスのセルを除く）を押した → セル選択グレーを解除
+             * キャプチャフェーズなので 2クリック編集の mousedown や bindRowSelect より先に走る。
+             */
+            function deselectRowOnOtherClick(e) {
+                guardedRow = null;
+                var t = e.target;
+                if (!t || typeof t.closest !== "function") return;
+                /* ★列見出し（並び替え・列幅調整）のクリックでは、編集中の内容だけ確定し、行選択・セル選択は残す
+                     （VB版 DataGridView と同様、並び替え後も選択中の行・セルを保持する／共通仕様9.1章） */
+                if (t.closest("thead")) { stopEdit(); return; }
+                /* ★編集中のNo欄から別の場所を押した場合は、行単位の必須チェックより先にNoのチェック（戻し）を行う */
+                if (editing && t !== editing && !(editing.contains && editing.contains(t)) && typeof window.revertInvalidNo === "function") {
+                    window.revertInvalidNo(editing);
+                }
+                /* 選択・親子切替の前に検査する。後段で検査すると直前の行を失う。 */
+                var nextRow = t.closest("tr");
+                if (nextRow && nextRow.parentElement === tbody && !guardLeaveRow(nextRow, t.closest("td"))) {
+                    e.preventDefault(); e.stopImmediatePropagation(); return;
+                }
+                var mk = t.closest("td.col-select");
+                var onMarker = !!mk;
+                /* [修正] ▶列を押した時は行選択グレーを確実に付与（capture段階で確定） */
+                if (onMarker) {
+                    var trMk = mk.closest("tr");
+                    if (trMk && trMk.parentElement === tbody) { window.Mcm0018Performance.markSelected(tbody, trMk); }
+                } else {
+                    clearRowSelected();
+                }
+                /* ★監査列（td.readonly）・チェックボックスのセル（チェックボックス以外の余白部分を含む）は
+                     クリックで選択可能にしたため、セル選択を解除しない（新MCM用_一部共通 3章） */
+                var ctd = t.closest("tbody td");
+                var onCheckCell = !!(ctd && ctd.querySelector("input[type=checkbox]"));
+                if (onMarker || !(t.closest(".edit-input") || onCheckCell || t.closest("tbody td.readonly"))) {
+                    stopEdit();
+                    clearCellSel();
+                }
+            }
+            table.addEventListener("mousedown", deselectRowOnOtherClick, true);
+            table.addEventListener("click", function (e) { if (e.detail === 0) deselectRowOnOtherClick(e); }, true);
+            /* === /ROW-DESELECT-GUARD === */
+
+            table.addEventListener("mousedown", function (e) {
+                /* ★参照のみの監査列（登録日時等）もクリックで選択のみ可能にする（キー移動の起点にする / MCM0016U準拠） */
+                var roTd = e.target.closest ? e.target.closest("tbody td.readonly") : null;
+                if (roTd && tbody.contains(roTd) && e.button === 0) { e.preventDefault(); selectTd(roTd); return; }
+                /* ★チェックボックスのセルは、チェックボックス以外の余白をクリックしてもセルを選択する（ON/OFFは変えない／新MCM用_一部共通 3章） */
+                var cbTd = e.target.closest ? e.target.closest("tbody td") : null;
+                if (cbTd && tbody.contains(cbTd) && e.button === 0 && !e.target.closest("input[type=checkbox]") && cbTd.querySelector("input[type=checkbox]")) {
+                    e.preventDefault();
+                    selectTd(cbTd);
+                    return;
+                }
+                var inp = e.target.closest(".edit-input") || e.target.closest("input[type=checkbox]");
+                if (!inp) return;
+                var td = inp.closest("td");
+                if (!isCellTd(td)) return;
+                if (inp === editing) return;
+                if (inp.type === "checkbox") {
+                    e.preventDefault();
+                    selectTd(td);
+                    return;
+                }
+                if (td === selTd) { startEdit(td); }
+                else { e.preventDefault(); selectTd(td); }
+            });
+
+            /* ===== キー移動の移動先探索（MCM0016U・MCM0017U準拠。仮想スクロールではデータ配列上の前後の行をたどる） ===== */
+            function findVertical(td, dir) {
+                var ci = td.cellIndex;
+                var r = nextGridRow(td.parentElement, dir);
+                while (r) {
+                    if (isVisibleRow(r) && isNavTd(r.cells[ci])) return r.cells[ci];
+                    r = nextGridRow(r, dir);
+                }
+                return null;
+            }
+            function findHorizontal(td, dir) {
+                var cells = td.parentElement.cells;
+                for (var j = td.cellIndex + dir; j >= 0 && j < cells.length; j += dir) {
+                    if (isNavTd(cells[j])) return cells[j];
+                }
+                return null;
+            }
+            /* Tab / Shift+Tab：行末・行頭では次行の先頭／前行の末尾へ */
+            function findTab(td, dir) {
+                var h = findHorizontal(td, dir);
+                if (h) return h;
+                var r = nextGridRow(td.parentElement, dir);
+                while (r) {
+                    if (isVisibleRow(r)) {
+                        var cells = Array.prototype.slice.call(r.cells);
+                        if (dir < 0) cells.reverse();
+                        for (var j = 0; j < cells.length; j++) { if (isNavTd(cells[j])) return cells[j]; }
+                    }
+                    r = nextGridRow(r, dir);
+                }
+                return null;
+            }
+            /* ▶列で上下の行の▶列を探す */
+            function findMarkerVertical(td, dir) {
+                var r = nextGridRow(td.parentElement, dir);
+                while (r) {
+                    if (isVisibleRow(r) && r.cells[0] && r.cells[0].classList.contains("col-select")) return r.cells[0];
+                    r = nextGridRow(r, dir);
+                }
+                return null;
+            }
+            /*
+             * ★指定セルへキー移動して選択状態にする。
+             *   行が変わる場合の必須チェック・親行の切替（子グリッドの取得・退避）は selectTd 内で、
+             *   マウスで行をクリックした時と同じ処理（guardLeaveRow／selectMcm0018ParentRow）を通す。
+             */
+            function moveTo(target) {
+                if (!target) return;
+                selectTd(target);
+                if (selTd !== target) return; /* 必須チェック等で移動が止められた */
+                try { target.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (ev) { }
+            }
+            /* 編集内容を確定して、同じセルを選択状態（未編集）に戻す */
+            function commitToSelected(td) {
+                stopEdit();
+                selTd = td;
+                td.classList.add("cell-selected");
+                /* 選択状態に戻したセルも待機状態にし、続けて日本語入力できるようにする */
+                arm(td);
+                var f = td.querySelector(".edit-input") || td.querySelector("input[type=checkbox]") || td;
+                if (f === td && !td.hasAttribute("tabindex")) { td.tabIndex = -1; }
+                try { f.focus({ preventScroll: true }); } catch (ev) { }
+            }
+
+            /*
+             * ★▶列クリック（行選択）後は、▶列セル自体にフォーカスを当ててキー操作の起点にする（MCM0016U準拠）。
+             *   ▶列セルは入力欄を持たずフォーカスを受けられないため、従来はクリック後に矢印キーが効かなかった。
+             */
+            table.addEventListener("click", function (e) {
+                var mtd = e.target.closest ? e.target.closest("tbody td.col-select") : null;
+                if (!mtd || !tbody.contains(mtd)) return;
+                var mtr = mtd.parentElement;
+                if (!mtr.classList.contains("selected-row")) return; /* 必須チェック等で行選択が止められた */
+                if (!mtd.hasAttribute("tabindex")) { mtd.tabIndex = -1; }
+                try { mtd.focus({ preventScroll: true }); } catch (ev) { }
+            });
+
+            /* チェックボックスにフォーカスがある場合、ブラウザ標準の Space（keyup時のクリック）で二重に切り替わらないようにする */
+            table.addEventListener("keyup", function (e) {
+                if ((e.key === " " || e.code === "Space") && e.target && e.target.type === "checkbox") { e.preventDefault(); }
+            });
+
+            /*
+             * ===== 種別Bグリッドのキーボード操作（共通仕様5.2章／5.4章、MCM0016U・MCM0017U準拠） =====
+             * - Tab / Shift+Tab : 右／左のセルへ移動（行末・行頭では次行の先頭／前行の末尾へ）
+             * - 矢印キー        : 押下方向のセルへ移動（編集中は編集内容を確定してから移動。プルダウン編集中は標準動作）
+             * - Enter           : 1つ下のセルへ移動（編集開始ではない）。下にセルが無ければ現在セルを選択状態のままにする
+             * - F2              : 選択セルの編集開始（既存の値は消さず、キャレットを末尾に置く）
+             * - Esc             : 編集取消（編集前の値へ戻し、選択状態に戻す）
+             * - 文字キー        : 押した文字で上書きして編集開始（テキスト欄は待機状態からブラウザ／IMEに任せる）
+             * - Space           : チェックボックスセルのON/OFF（押し続けた自動リピートでは切り替えない）
+             * - ▶列で行選択中   : ↑↓（Enter）で▶列のまま上下の行へ、→（Tab）で同じ行の先頭のデータセルへ
+             */
+            table.addEventListener("keydown", function (e) {
+                guardedRow = null;
+                /*
+                 * ★選択中（待機状態）のテキストセルで入力が始まった場合：既存の値を消して編集を開始し、
+                 *   押したキーの文字入力はブラウザ／IMEに任せる（1文字目からひらがな入力できるようにする）。
+                 */
+                if (armed && !editing && document.activeElement === armed) {
+                    if (e.isComposing || e.keyCode === 229) { beginOverwriteFromArmed(); return; }
+                    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                        var ck = String(e.key || "").toLowerCase();
+                        /* 貼り付けは貼り付けた値で上書きして編集開始（Excel準拠） */
+                        if (ck === "v") { if (!beginOverwriteFromArmed()) e.preventDefault(); return; }
+                        /* 切り取り・元に戻す・やり直しで待機中の値が変わらないようにする */
+                        if (ck === "x" || ck === "z" || ck === "y") { e.preventDefault(); return; }
+                        return; /* コピー等はそのまま */
+                    }
+                    if (!e.altKey && typeof e.key === "string" && e.key.length === 1) {
+                        if (!beginOverwriteFromArmed()) e.preventDefault();
+                        return;
+                    }
+                }
+                if (e.isComposing || e.keyCode === 229) return;
+                if (e.ctrlKey || e.altKey || e.metaKey) return;
+                var key = e.key;
+
+                /* ▶列で行選択している状態 */
+                var act = document.activeElement;
+                if (act && act.tagName === "TD" && act.classList.contains("col-select") && tbody.contains(act)) {
+                    if (key === "ArrowUp" || key === "ArrowDown" || key === "Enter") {
+                        e.preventDefault();
+                        var mt = findMarkerVertical(act, key === "ArrowUp" ? -1 : 1);
+                        /* 行選択・必須チェック・子グリッドの切替は▶列クリックと同じ処理を通す */
+                        if (mt) { mt.click(); try { mt.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (ev) { } }
+                        return;
+                    }
+                    if (key === "ArrowRight" || (key === "Tab" && !e.shiftKey)) {
+                        e.preventDefault();
+                        /* 同じ行の先頭のデータセルへ移動してセル単体選択（行選択は selectTd 内で解除される） */
+                        var first = findHorizontal(act, 1);
+                        if (first) { selectTd(first); }
+                        return;
+                    }
+                    if (key === "ArrowLeft" || key === "Tab") { e.preventDefault(); return; }
+                    return;
+                }
+
+                if (editing) {
+                    var etd = editing.closest("td");
+                    if (key === "Escape") {
+                        e.preventDefault();
+                        /* 編集前の値へ戻す */
+                        if (editing.__editOrigValue !== undefined && editing.value !== editing.__editOrigValue) {
+                            editing.value = editing.__editOrigValue;
+                            try { editing.dispatchEvent(new Event("input", { bubbles: true })); } catch (ev) { }
+                        }
+                        commitToSelected(etd);
+                        return;
+                    }
+                    /* 【VB版準拠】編集中のプルダウンの Space は何もしない（ブラウザ既定の「一覧を開く」を止める） */
+                    if (editing.tagName === "SELECT" && key === " ") { e.preventDefault(); return; }
+                    /* 編集中のプルダウンは↑↓キーで選択肢を切り替えるため、上下キーはブラウザ標準の動作に任せる。
+                       【VB版準拠】←→キーは選択肢を切り替えず、選んだ内容を確定して左右のセルへ移動する（下の移動処理へ進む） */
+                    if (editing.tagName === "SELECT" && (key === "ArrowUp" || key === "ArrowDown")) return;
+                    /* 編集中の左右矢印キー：キャレットが文字の端にある時だけ隣のセルへ移動する（共通仕様5.4.1章）。
+                       それ以外はブラウザ標準のキャレット移動に任せる。Shift＋左右は文字の範囲選択に使う */
+                    if (key === "ArrowRight" || key === "ArrowLeft") {
+                        if (e.shiftKey) return;
+                        var caretS = null, caretE = null;
+                        try { caretS = editing.selectionStart; caretE = editing.selectionEnd; } catch (ev) { }
+                        if (typeof caretS === "number" && typeof caretE === "number") {
+                            if (caretS !== caretE) return;
+                            if (key === "ArrowRight" && caretE < String(editing.value || "").length) return;
+                            if (key === "ArrowLeft" && caretS > 0) return;
+                        }
+                    }
+                    var et = null;
+                    if (key === "Enter" || key === "ArrowDown") et = findVertical(etd, 1);
+                    else if (key === "ArrowUp") et = findVertical(etd, -1);
+                    else if (key === "ArrowRight") et = findHorizontal(etd, 1);
+                    else if (key === "ArrowLeft") et = findHorizontal(etd, -1);
+                    else if (key === "Tab") et = findTab(etd, e.shiftKey ? -1 : 1);
+                    else return;
+                    if (!et) {
+                        /* グリッド端の Tab はブラウザ標準のフォーカス移動に任せる（編集内容は確定する） */
+                        if (key === "Tab") { stopEdit(); return; }
+                        e.preventDefault();
+                        /* 移動先が無い場合は確定して現在セルを選択状態のままにする */
+                        commitToSelected(etd);
+                        return;
+                    }
+                    e.preventDefault();
+                    /* 移動元の編集内容を確定してから移動する */
+                    commitToSelected(etd);
+                    moveTo(et);
+                    return;
+                }
+
+                if (!selTd || !tbody.contains(selTd)) return;
+                /* ★セルを編集していない状態の Esc：入力中の新規行なら、行の入力内容をまとめて取り消す（VB版準拠、新MCM用_一部共通.md 4.2章） */
+                if (key === "Escape") {
+                    if (typeof window.cancelNewRowInputMcm0018 === "function" && window.cancelNewRowInputMcm0018(selTd.closest("tr"))) { e.preventDefault(); }
+                    return;
+                }
+                var target = null;
+                if (key === "ArrowDown" || key === "Enter") target = findVertical(selTd, 1);
+                else if (key === "ArrowUp") target = findVertical(selTd, -1);
+                else if (key === "ArrowRight") target = findHorizontal(selTd, 1);
+                else if (key === "ArrowLeft") target = findHorizontal(selTd, -1);
+                else if (key === "Tab") {
+                    target = findTab(selTd, e.shiftKey ? -1 : 1);
+                    if (!target) return; /* グリッド端はブラウザ標準のフォーカス移動に任せる */
+                }
+                if (target) { e.preventDefault(); moveTo(target); return; }
+                /* Enter・矢印キーで移動先が無い場合は、現在セルを選択状態のままにする */
+                if (key === "Enter" || key.indexOf("Arrow") === 0) { e.preventDefault(); return; }
+
+                /* 監査列（入力欄なし）は選択のみ。文字入力・編集開始はしない */
+                if (!isCellTd(selTd)) { if (key === "F2" || key === "Backspace" || key === "Delete" || key.length === 1) e.preventDefault(); return; }
+
+                /* チェックボックスセル：SpaceでON/OFF（Excel準拠）／文字入力・編集開始は無効 */
+                var chk = selTd.querySelector("input[type=checkbox]");
+                if (chk) {
+                    if (key === " " || key === "Spacebar" || e.code === "Space") {
+                        e.preventDefault();
+                        if (chk.disabled || e.repeat) return;
+                        chk.checked = !chk.checked;
+                        try { chk.dispatchEvent(new Event("change", { bubbles: true })); } catch (ev) { }
+                        return;
+                    }
+                    if (key === "F2" || key === "Backspace" || key === "Delete" || key.length === 1) { e.preventDefault(); }
+                    return;
+                }
+                if (key === "F2") { e.preventDefault(); startEdit(selTd, null, true); return; }
+                if (key === "Backspace" || key === "Delete") { e.preventDefault(); startEdit(selTd, ""); return; }
+                /* 【VB版準拠】選択状態のプルダウンセルの Space は、一覧を開かずに編集を開始する（キーの自動リピート・無効時は何もしない） */
+                var spSel = key === " " ? selTd.querySelector("select.edit-input") : null;
+                if (spSel) {
+                    e.preventDefault();
+                    if (spSel.disabled || e.repeat) return;
+                    startEdit(selTd);
+                    return;
+                }
+                if (key.length === 1) { e.preventDefault(); startEdit(selTd, key); return; }
+            });
+        }
+
+        /*
+         * ===== グリッドのNo列（表示順）の入力チェック（新MCM用_一部共通 1章／MCM0017U準拠） =====
+         * VB版では、No列には数値以外の文字も入力でき、セルを離れた時に「Noは数値で入力してください。」のエラーとなって
+         * 入力前の値に戻る。新MCMもこの動作に合わせ、入力は制限せず、セルを離れる時にチェックする。
+         * ・半角数字以外 → 直前の正しいNoへ戻し「Noは数値で入力してください。」
+         * ・空白        → 直前の正しいNoへ戻し、行移動時の必須エラーと同じ形式の No のみのメッセージ
+         *   （空白で戻す値が無い場合・No以外が未入力の新規行（末尾の入力用の行等）は対象外とし、行単位の必須チェックに任せる）
+         * 戻す値は「最後に確定した正しいNo」（__noLastValid）、未記録の場合は画面表示時の値（defaultValue）、
+         * 編集前の値（__editOrigValue）の順で、半角数字のものを使う。戻した場合は true を返す。
+         */
+        function isNoInput(t) {
+            return !!(t && t.tagName === "INPUT" && t.name && /\.hyojijun$/.test(t.name));
+        }
+        function isHalfWidthDigits(v) { return /^\d+$/.test(String(v == null ? "" : v).trim()); }
+        function lastValidNo(inp) {
+            var cands = [inp.__noLastValid, inp.defaultValue, inp.__editOrigValue];
+            for (var i = 0; i < cands.length; i++) {
+                var v = cands[i];
+                if (v !== undefined && v !== null && v !== "" && isHalfWidthDigits(v)) return String(v);
+            }
+            return null;
+        }
+        window.revertInvalidNo = function (inp) {
+            if (!isNoInput(inp)) return false;
+            if (inp.value !== "" && isHalfWidthDigits(inp.value)) {
+                /* 正しいNoで確定した値を記録しておく（以降のエラー時の戻し先） */
+                inp.__noLastValid = inp.value;
+                return false;
+            }
+            var msg, back;
+            if (String(inp.value).trim() === "") {
+                var trNo = inp.closest("tr");
+                var st = trNo ? trNo.querySelector(".row-status-input") : null;
+                var isNewRow = !!(trNo && (trNo.getAttribute("data-is-new") === "true" || (st && st.value === "added")));
+                if (isNewRow && typeof window.isRowContentEmptyTr === "function" && window.isRowContentEmptyTr(trNo)) return false;
+                back = lastValidNo(inp);
+                if (back === null) return false;
+                msg = (typeof window.buildRequiredMsg === "function") ? window.buildRequiredMsg(["No"]) : "未入力の必須項目があります。（No）";
+            } else {
+                back = lastValidNo(inp);
+                if (back === null) back = "";
+                msg = "Noは数値で入力してください。";
+            }
+            inp.value = back;
+            inp.classList.remove("field-error");
+            var tdNo = inp.closest("td");
+            if (tdNo) tdNo.classList.remove("cell-error");
+            /* JSで値を戻しても input イベントは発火しないため、手動で発火し入力時の既存処理（変更行マーク等）を動かす */
+            try { inp.dispatchEvent(new Event("input", { bubbles: true })); } catch (ex) { }
+            if (typeof window.customAlertMcm === "function") { window.customAlertMcm(msg, "input"); }
+            else { window.alert(msg); }
+            return true;
+        };
+        /* フォーカスが外れた時（グリッド外のクリック・登録ボタン押下等）にもNo欄をチェックする。
+           キャプチャで登録するため、mcm0018u.js の focusout（桁数・数値チェック）より先に動く */
+        document.addEventListener("focusout", function (e) {
+            var t = e.target;
+            if (!isNoInput(t) || t.readOnly) return;
+            var td = t.closest("td");
+            /* 選択状態（未編集の待機状態）の欄は対象外 */
+            if (td && td.classList.contains("cell-selected")) return;
+            window.revertInvalidNo(t);
+        }, true);
+
+        /* ===== 列見出しクリックによる並び替え（共通仕様9.1章／MCM0017U準拠） =====
+         * ・th.sortable の見出しをクリックすると、表示中の行を並び替える（サーバーへの再検索は行わない）。
+         * ・同じ列を続けてクリックすると昇順（▲）・降順（▼）を交互に切り替える。他の列の▲▼は消す。
+         * ・並び替えの種類は data-sort-type で指定する（number：数値、checkbox：チェックなし→あり、未指定：文字列。
+         *   プルダウンは表示名で比較）。空欄は昇順で先頭に並べる。値が同じ行は並び替え前の順序を保つ。
+         * ・末尾の「空の新規行」（data-is-new="true"）は並び替えず、常に最終行に残す。
+         * ・取扱機器グリッドの仮想スクロール時（1001件以上）は、DOMではなく仮想スクロールのデータ配列側
+         *   （Mcm0018VirtualGrid.sortRows）で表示順を並び替える。行の name のインデックス・登録データは変更しない。
+         */
+        function setupHeaderSort(gridSel) {
+            var table = document.querySelector(gridSel);
+            if (!table) return;
+            var tbody = table.querySelector("tbody");
+            var headers = Array.prototype.slice.call(table.querySelectorAll("thead th.sortable"));
+            if (!tbody || !headers.length) return;
+            var state = { th: null, dir: null };
+            /* 列幅調整のつまみ（.col-resizer）から始まった操作では並び替えない */
+            var downOnGrip = false;
+
+            function virtualGrid() {
+                return (tbody.id === "atsukaikikiTbody" && window.Mcm0018VirtualGrid && typeof window.Mcm0018VirtualGrid.sortRows === "function")
+                    ? window.Mcm0018VirtualGrid : null;
+            }
+            function cellValue(tr, idx, type) {
+                var td = tr.cells[idx];
+                if (type === "checkbox") {
+                    var cb = td ? td.querySelector('input[type="checkbox"]') : null;
+                    return (cb && cb.checked) ? 1 : 0;
+                }
+                var text = "";
+                if (td) {
+                    var el = td.querySelector("select.edit-input, input.edit-input");
+                    if (el && el.tagName === "SELECT") {
+                        var op = el.options[el.selectedIndex];
+                        text = op ? op.text : "";
+                    } else if (el) {
+                        text = el.value;
+                    } else {
+                        text = td.textContent;
+                    }
+                }
+                text = String(text == null ? "" : text).trim();
+                if (type === "number") {
+                    var n = parseFloat(text.replace(/[,￥\s]/g, ""));
+                    return (text === "" || isNaN(n)) ? Number.NEGATIVE_INFINITY : n;
+                }
+                return text;
+            }
+            function compareValues(a, b, type) {
+                if (type === "number" || type === "checkbox") { return a < b ? -1 : (a > b ? 1 : 0); }
+                return a.localeCompare(b, "ja");
+            }
+            function updateIndicators() {
+                headers.forEach(function (th) {
+                    var ind = th.querySelector(".sort-indicator");
+                    if (ind) ind.textContent = (th === state.th) ? (state.dir === "asc" ? "▲" : "▼") : "";
+                    /* ▲▼を表示している列だけ、表示領域ぶん右余白を広げる */
+                    th.classList.toggle("sorted", th === state.th);
+                });
+            }
+            /* 末尾に連続する「空の新規行」（並び替えの対象外） */
+            function trailingBlankRows(rows) {
+                var tail = [];
+                for (var i = rows.length - 1; i >= 0; i--) {
+                    if (rows[i].getAttribute("data-is-new") !== "true") break;
+                    tail.unshift(rows[i]);
+                }
+                return tail;
+            }
+            /* 指定した見出しの列で、指定した方向（"asc"／"desc"）に並び替える */
+            function sortBy(th, dir) {
+                var type = th.getAttribute("data-sort-type") || "text";
+                state.dir = dir;
+                state.th = th;
+                var vg = virtualGrid();
+                if (vg) {
+                    vg.sortRows(th.getAttribute("data-sort-key"), type, dir);
+                    updateIndicators();
+                    return;
+                }
+                var idx = th.cellIndex;
+                var factor = dir === "asc" ? 1 : -1;
+                var rows = Array.prototype.slice.call(tbody.rows);
+                var tail = trailingBlankRows(rows);
+                var keyed = rows.slice(0, rows.length - tail.length).map(function (tr, i) {
+                    return { tr: tr, v: cellValue(tr, idx, type), i: i };
+                });
+                keyed.sort(function (a, b) {
+                    var c = compareValues(a.v, b.v, type);
+                    return c !== 0 ? c * factor : a.i - b.i;
+                });
+                var frag = document.createDocumentFragment();
+                keyed.forEach(function (k) { frag.appendChild(k.tr); });
+                tail.forEach(function (tr) { frag.appendChild(tr); });
+                tbody.appendChild(frag);
+                /* 並び替えたら、調整した行の高さは初期値（21px）に戻す */
+                tbody.querySelectorAll("tr.row-resized").forEach(function (tr) {
+                    tr.classList.remove("row-resized");
+                    tr.style.removeProperty("--row-h");
+                    tr.__resizedByUser = false;
+                });
+                updateIndicators();
+            }
+
+            /* 子グリッドの行を入れ替えた時（renderKosei 等）に▲▼表示を解除する */
+            table.__resetHeaderSort = function () { state.th = null; state.dir = null; updateIndicators(); };
+            /* 登録後の再読み込みで並び替えを引き継ぐため、現在の状態（列の data-sort-key と方向）を返す。並び替えていなければ null */
+            table.__getHeaderSort = function () {
+                return state.th ? { key: state.th.getAttribute("data-sort-key"), dir: state.dir } : null;
+            };
+            /* 引き継いだ状態で並び替え直す（該当する列が無い・方向が不正な場合は何もしない） */
+            table.__applyHeaderSort = function (saved) {
+                if (!saved || (saved.dir !== "asc" && saved.dir !== "desc")) return;
+                var th = headers.filter(function (h) { return h.getAttribute("data-sort-key") === saved.key; })[0];
+                if (th) sortBy(th, saved.dir);
+            };
+
+            headers.forEach(function (th) {
+                th.addEventListener("mousedown", function (e) {
+                    downOnGrip = !!(e.target.closest && e.target.closest(".col-resizer"));
+                }, true);
+                th.addEventListener("click", function (e) {
+                    if (downOnGrip || (e.target.closest && e.target.closest(".col-resizer"))) { downOnGrip = false; return; }
+                    sortBy(th, (state.th === th && state.dir === "asc") ? "desc" : "asc");
+                });
+            });
+        }
+
+        /* ===== 登録後の再読み込みで並び替えの状態を引き継ぐ（共通仕様9.1章／MCM0017U準拠） =====
+         * 登録完了後の reload 直前（mcm0018u.js）に、各グリッドの並び替え状態を sessionStorage（mcm0018uSort）へ保存し、
+         * 再読み込み後の初期化時に1回だけ同じ列・同じ方向で並び替え直す。保存した値は1回使ったら削除する
+         * （登録以外の再読み込み・画面の開き直し・検索では引き継がない）。
+         */
+        var MCM0018_SORT_GRIDS = ["#atsukaikikiGrid", "#koseiGrid"];
+        window.saveMcm0018HeaderSort = function () {
+            try {
+                var saved = {};
+                MCM0018_SORT_GRIDS.forEach(function (sel) {
+                    var t = document.querySelector(sel);
+                    var s = (t && typeof t.__getHeaderSort === "function") ? t.__getHeaderSort() : null;
+                    if (s) saved[sel] = s;
+                });
+                sessionStorage.setItem("mcm0018uSort", JSON.stringify(saved));
+            } catch (ev) { /* sessionStorage不可時は無視（並び替えの引き継ぎ失敗は致命的ではない） */ }
+        };
+        function restoreHeaderSortAfterReload() {
+            var raw = null;
+            try {
+                raw = sessionStorage.getItem("mcm0018uSort");
+                sessionStorage.removeItem("mcm0018uSort");
+            } catch (ev) { return; }
+            if (!raw) return;
+            var saved;
+            try { saved = JSON.parse(raw); } catch (ev) { return; }
+            var parentTable = document.querySelector("#atsukaikikiGrid");
+            if (parentTable && saved && saved["#atsukaikikiGrid"] && typeof parentTable.__applyHeaderSort === "function") {
+                parentTable.__applyHeaderSort(saved["#atsukaikikiGrid"]);
+            }
+            if (saved && saved["#koseiGrid"]) {
+                var applyKoseiSort = function () {
+                    var childTable = document.querySelector("#koseiGrid");
+                    if (childTable && typeof childTable.__applyHeaderSort === "function") {
+                        childTable.__applyHeaderSort(saved["#koseiGrid"]);
+                    }
+                };
+                if (typeof window.whenMcm0018KoseiReady === "function") {
+                    window.whenMcm0018KoseiReady(applyKoseiSort);
+                } else {
+                    if (typeof window.flushMcm0018KoseiRender === "function") window.flushMcm0018KoseiRender();
+                    applyKoseiSort();
+                }
+            }
+        }
+
+        /*
+         * ===== 明細行の高さのユーザー手動調整（共通仕様5.8.2章／MCM0016U・MCM0017U準拠／VB版準拠）：取扱機器・取引先グリッド =====
+         * ▶列セルの下端の掴みしろ（.row-resizer、HTML/行ビルダーで静的出力）をドラッグして、その行だけ高さを変える（最小3px、最大なし）。
+         * 新規行の複製（次の入力用の行）には調整した高さを引き継がない。調整結果は保持しない（再描画・再読込で21pxに戻る）。
+         * 取扱機器グリッドが仮想スクロール（200件超）の場合は、高さを行データ側に持たせる（mcm0018u-virtual.js の setRowHeight）。
+         *   行の位置は上の行の高さの累計で計算するため、スクロールで行を作り直しても・並び替えても高さは維持される。
+         */
+        ["koseiGrid", "atsukaikikiGrid"].forEach(function setupRowResize(gridId) {
+            var MIN_HEIGHT = 3;
+            var table = document.getElementById(gridId);
+            var tb = table ? table.tBodies[0] : null;
+            if (!tb) return;
+            /* 取扱機器グリッドの仮想スクロール（200件超の時だけ作られる。mcm0018u.js で生成済み） */
+            function virtualGrid() {
+                var g = gridId === "atsukaikikiGrid" ? window.Mcm0018VirtualGrid : null;
+                return g && typeof g.setRowHeight === "function" ? g : null;
+            }
+
+            /* 掴みしろの操作で▶列のクリック（行選択）が起きないよう、直後の click を1回だけ止める */
+            var suppressClick = false;
+            window.addEventListener("click", function (e) {
+                if (!suppressClick) { return; }
+                suppressClick = false;
+                e.preventDefault();
+                e.stopPropagation();
+            }, true);
+
+            window.addEventListener("mousedown", function (e) {
+                var grip = e.target.closest ? e.target.closest("#" + gridId + " tbody td.col-select .row-resizer") : null;
+                if (!grip || e.button !== 0) { return; }
+                var tr = grip.closest("tr");
+                if (!tr) { return; }
+                e.preventDefault();
+                e.stopPropagation();
+                var startY = e.clientY;
+                var startH = tr.getBoundingClientRect().height;
+                document.body.classList.add("row-resizing");
+                suppressClick = true;
+                function onMove(ev) {
+                    var h = Math.max(MIN_HEIGHT, Math.round(startH + (ev.clientY - startY)));
+                    var vg = virtualGrid();
+                    if (vg) { vg.setRowHeight(tr, h); return; }
+                    tr.classList.add("row-resized");
+                    tr.style.setProperty("--row-h", h + "px");
+                }
+                function onUp() {
+                    document.body.classList.remove("row-resizing");
+                    document.removeEventListener("mousemove", onMove);
+                    document.removeEventListener("mouseup", onUp);
+                    setTimeout(function () { suppressClick = false; }, 0);
+                }
+                document.addEventListener("mousemove", onMove);
+                document.addEventListener("mouseup", onUp);
+            }, true);
+        });
+
+        /* ===== MCM0015U 準拠機能の初期化（列幅リサイズ / 2クリック編集・キー操作 / 列見出しの並び替え） ===== */
+        document.addEventListener("DOMContentLoaded", function () {
+            setupColumnResize("#atsukaikikiGrid");
+            setupColumnResize("#koseiGrid");
+            setupTwoClickEdit("#atsukaikikiGrid");
+            setupTwoClickEdit("#koseiGrid");
+            setupHeaderSort("#atsukaikikiGrid");
+            setupHeaderSort("#koseiGrid");
+            /* 登録後の再読み込みの場合は、登録前の並び替えを引き継ぐ（1回だけ） */
+            restoreHeaderSortAfterReload();
+        });
+
+		/*
+		 * 【修正】No欄（.hyojijun-input）の入力制限（半角数字以外の即時除去）は廃止した。
+		 *   VB版準拠で入力は制限せず、セルを離れる時に revertInvalidNo でチェックする（新MCM用_一部共通 1章）。
+		 */
+		(function setupMakerHosyuDateCheck() {
+		    var MAKER_DT_MSG = "メーカ保守日はyyyy/MM/ddの書式で入力してください。";
+
+		    /* 2桁までの年を4桁へ補完（1~49→2000年代 / 50~99→1900年代）。補完不可・0 は null。 */
+		    function expandShortYear(yStr) {
+		        var n = parseInt(yStr, 10);
+		        if (isNaN(n)) return null;
+		        if (n >= 1 && n <= 49) return 2000 + n;
+		        if (n >= 50 && n <= 99) return 1900 + n;
+		        return null;
+		    }
+
+		    /* 正規化。成功: "yyyy/MM/dd" / 空欄: "" / 失敗（書式・範囲・実在チェックNG）: null */
+		    function normalizeMakerDate(raw) {
+		        if (raw == null) return "";
+		        var v = String(raw).trim();
+		        if (v === "") return "";
+		        /* 区切りは "/" のみ。数字の羅列や桁数過不足はここで弾かれる。 */
+		        var m = v.match(/^(\d{1,4})\/(\d{1,2})\/(\d{1,2})$/);
+		        if (!m) return null;
+		        var year;
+		        if (m[1].length <= 2) {
+		            year = expandShortYear(m[1]);
+		            if (year == null) return null;
+		        } else {
+		            year = parseInt(m[1], 10);
+		        }
+		        var month = parseInt(m[2], 10);
+		        var day = parseInt(m[3], 10);
+		        /* 範囲: 年 1~9999 / 月 1~12 / 日 1~31 */
+		        if (year < 1 || year > 9999) return null;
+		        if (month < 1 || month > 12) return null;
+		        if (day < 1 || day > 31) return null;
+		        /* 実在日付チェック（2025/02/31 等を弾く） */
+		        var dt = new Date(year, month - 1, day);
+		        if (dt.getFullYear() !== year || dt.getMonth() !== (month - 1) || dt.getDate() !== day) return null;
+		        /* ゼロ埋め yyyy/MM/dd */
+		        var ys = ("000" + year).slice(-4);
+		        var ms = ("0" + month).slice(-2);
+		        var ds = ("0" + day).slice(-2);
+		        return ys + "/" + ms + "/" + ds;
+		    }
+
+		    function makerDateInputs() {
+		        return document.querySelectorAll("#koseiTbody td.col-maker-dt input.edit-input");
+		    }
+			
+			/*
+			 * ★追加: 指定した行(tr)内のメーカー保守日セルを検証する。
+			 *   setupTwoClickEdit() の guardLeaveMakerHosyuDateCell() から呼び出される。
+			 *   不正な場合は field-error（入力欄）に加えて cell-error（セル）も付与し、
+			 *   cell-selected 等の他の状態と背景色が競合しても確実に薄い赤色になるようにする。
+			 */
+			 window.validateMakerHosyuDateForRow = function (tr, markError) {
+			     if (!tr) return true;
+			     var inp = tr.querySelector("td.col-maker-dt input.edit-input");
+			     if (!inp) return true;
+			     var td = inp.closest("td");
+			     var norm = normalizeMakerDate(inp.value);
+			     if (norm === null) {
+			         if (markError) {
+			             /*
+			              * ★Enter／矢印キーでは発生せず、マウスクリックでのみ発生する現象のため、
+			              *   原因は「mousedownの直後に別イベントとして発生するclickイベント」の
+			              *   処理（table への click キャプチャリスナー等）が、requestAnimationFrame
+			              *   による再付与よりも後のタイミングでクラスへ影響している可能性が高い。
+			              *   同期処理・rAFに加え、setTimeout(...,0)（mousedown/mouseup/click一連の
+			              *   同期処理がすべて完了した後に実行されるマクロタスク）でも再付与し、
+			              *   さらにミニダイアログ自身がOKボタンへ自動フォーカスする際（100ms後）の
+			              *   フォーカス移動による影響も考慮し、それより後のタイミングでも
+			              *   念のため再付与する（多重の安全策）。
+			              */
+			             var applyMakerDtError = function () {
+			                 if (!document.body.contains(inp)) return;
+			                 if (inp.classList) inp.classList.add("field-error");
+			                 if (td) td.classList.add("cell-error");
+			             };
+			             /*
+			              * 【不具合修正】共通仕様5.3章・5.3.1章：エラー時は入力内容を消し、直前の情報（編集前の値）を再表示する。
+			              *   従来はエラー色を付けて入力した不正な値を残したままだった。
+			              *   戻す値は startEdit が記憶した __editOrigValue（無ければ画面表示時の値 defaultValue）。
+			              *   戻す値も書式エラーになる場合・値が変わっていない場合は戻さず、従来どおりエラー色で残す。
+			              *   戻した後もセル移動は止め（false を返す）、戻した欄にフォーカスを当てる。
+			              */
+			             var origDt = inp.__editOrigValue;
+			             if (origDt === undefined || origDt === null) origDt = inp.defaultValue;
+			             var reverted = false;
+			             if (origDt !== undefined && origDt !== null && String(origDt) !== String(inp.value)
+			                     && normalizeMakerDate(origDt) !== null) {
+			                 inp.value = origDt;
+			                 inp.classList.remove("field-error");
+			                 if (td) td.classList.remove("cell-error");
+			                 try { inp.dispatchEvent(new Event("input", { bubbles: true })); } catch (ev) { }
+			                 reverted = true;
+			             }
+			             if (!reverted) {
+			                 applyMakerDtError();
+			                 requestAnimationFrame(applyMakerDtError);
+			                 setTimeout(applyMakerDtError, 0);
+			                 setTimeout(applyMakerDtError, 200);
+			             }
+			             if (typeof window.customAlertMcm === "function") { window.customAlertMcm(MAKER_DT_MSG, "input"); }
+			             else { window.alert(MAKER_DT_MSG); }
+			         }
+			         return false;
+			     }
+			     if (inp.classList) inp.classList.remove("field-error");
+			     if (td) td.classList.remove("cell-error");
+			     if (norm !== inp.value) {
+			         inp.value = norm;
+			         try { inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (ev) { }
+			     }
+			     return true;
+			 };
+
+		    /* セルを離れたとき（blur）に、正しい書式なら自動変換する。 */
+		    document.addEventListener("blur", function (e) {
+		        var inp = e.target;
+		        if (!inp || typeof inp.closest !== "function") return;
+		        var td = inp.closest("td.col-maker-dt");
+		        if (!td) return;
+		        var norm = normalizeMakerDate(inp.value);
+		        if (norm !== null && norm !== inp.value) {
+		            inp.value = norm;
+		            try { inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (ev) { }
+		        }
+		    }, true);
+
+			/* 登録前チェック（document キャプチャ段階で先行）。不正書式があれば登録を止める。 */
+			document.addEventListener("click", function (e) {
+			    var btn = (e.target && typeof e.target.closest === "function") ? e.target.closest("#btnUpdate") : null;
+			    if (!btn) return;
+			    /* 予約中の子グリッド切り替えを確定してからチェックする */
+			    if (typeof window.flushMcm0018KoseiRender === "function") window.flushMcm0018KoseiRender();
+			    var invalid = null;
+			    makerDateInputs().forEach(function (inp) {
+			        if (invalid) return;
+			        if (inp.classList) inp.classList.remove("field-error");
+			        var td0 = inp.closest("td");
+			        if (td0) td0.classList.remove("cell-error");
+			        var norm = normalizeMakerDate(inp.value);
+			        if (norm === null) { invalid = inp; return; }
+			        if (norm !== inp.value) { inp.value = norm; }  /* 有効値はゼロ埋め補完 */
+			    });
+			    if (invalid) {
+			        e.preventDefault();
+			        e.stopImmediatePropagation();
+			        if (invalid.classList) invalid.classList.add("field-error");
+			        var invalidTd = invalid.closest("td");
+			        if (invalidTd) invalidTd.classList.add("cell-error");
+			        if (typeof window.customAlertMcm === "function") { window.customAlertMcm(MAKER_DT_MSG, "input"); }
+			        else { window.alert(MAKER_DT_MSG); }
+			        try { invalid.removeAttribute("readonly"); invalid.focus({ preventScroll: true }); } catch (ev) { }
+			    }
+			}, true);
+		})();
+
+    </script>
+
+</body>
+</html>

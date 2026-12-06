@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/default}">
+<!--
+  【変換元】Mcm1001uScreen.vb / Mcm1001uScreen.Designer.vb
+  MCM1001U — 見積依頼作成検索
+  【機能構成・ボタン配置】VB版準拠（戻る/閉じる、検索、2グリッド、サポートIDリンク→MCM1002U1）
+  【デザイン】Web版他画面（MCM1003U/MCM2001U等）準拠：紫帯ヘッダー + data-grid スタイル
+
+    VB.NETコントロール → HTML要素の対応:
+      TextBox_NONYUSAKI_CD  → #nonyusakiCd
+      TextBox_SUPPORT_ID    → #supportId
+      TextBox_NONYUSAKI_NK  → #nonyusakiNk
+      TextBox_PLANT_NK      → #plantNk
+      TextBox_ETC           → #etc
+      Button_SearchButton   → #searchBtn
+      DataGridView_NONYUSAKI → #nonyusakiGrid
+      DataGridView_PLANT     → #plantGrid（SUPPORT_ID列がリンク → MCM1002U1）
+-->
+<head>
+    <title>見積依頼作成検索（MCM1001U）</title>
+    <link rel="stylesheet" th:href="@{/css/common.css}" />
+    <link rel="stylesheet" th:href="@{/css/mcm1001u.css(v=20261206-vs)}" />
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/>
+    <script defer th:src="@{/js/mcm-notifications.js(v=20260910)}"></script>
+</head>
+<body>
+<!-- mcm1001u-screen：common.css の共通仕様5.9 色定義（CSS変数）をこの画面に適用する。
+     共通レイアウト（layout/default）を使うため body には付けず、画面の中身を包む content の div に付ける（CSS変数は配下へ継承される） -->
+<div layout:fragment="content" class="mcm1001u-screen">
+
+    <!-- ===== ヘッダー（MCM1003U 準拠：紫帯・左=戻る/右=閉じる） ===== -->
+    <header class="header">
+        <div class="header-left">
+            <!-- 【変換元】CPBaseForm.vb ReturnToPreviousScreen：遷移履歴の直前画面へ戻る（MCM1003U または MCM1002U 画面1） -->
+            <a th:href="@{${returnUrl != null ? returnUrl : '/mcm1003u'}}" class="btn-close">戻る</a>
+        </div>
+        <div class="header-center">
+            <h1>見積依頼作成検索（MCM1001U）</h1>
+        </div>
+        <div class="header-right">
+            <!-- 機密区分表示（赤文字） -->
+            <span class="confidential-mark">Confidential(秘)</span>
+            <!-- 【MCM0001U準拠】ログインユーザー表示：担当者名（ログインID）。値はBaseController.setCommonAttributesが設定 -->
+            <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+            <a th:href="@{/menu}" class="btn-close">閉じる</a>
+        </div>
+    </header>
+
+    <div class="main-content">
+
+        <!-- メッセージ -->
+        <th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+        
+
+        <!-- ========== 検索条件エリア ========== -->
+        <!--
+            【変換元】Mcm1001uScreen.Designer.vb - 検索条件コントロール
+              NONYUSAKI_CDTextBox / SUPPORT_IDTextBox / NONYUSAKI_NKTextBox
+              PLANT_NKTextBox / ETCTextBox / SEARCHButton
+        -->
+        <!-- data-mcm-ignore-dirty: 検索条件の入力は未保存データではないため、離脱確認（common.js）の対象外とする -->
+        <form th:action="@{/mcm1001u/search}" method="post" class="search-area" data-mcm-ignore-dirty>
+            <div class="search-grid">
+                <div class="search-cell">
+                    <label for="nonyusakiCd">納入先コード</label>
+                    <input type="text" id="nonyusakiCd" name="nonyusakiCd"
+                           th:value="${form?.nonyusakiCd}"
+                           class="input-cd" maxlength="10" />
+                </div>
+                <div class="search-cell">
+                    <label for="supportId">サポートID</label>
+                    <input type="text" id="supportId" name="supportId"
+                           th:value="${form?.supportId}"
+                           class="input-support" maxlength="20" />
+                </div>
+                <div class="search-cell">
+                    <label for="nonyusakiNk">納入先名(旧名・カナなど)</label>
+                    <input type="text" id="nonyusakiNk" name="nonyusakiNk"
+                           th:value="${form?.nonyusakiNk}"
+                           class="input-wide" maxlength="100" />
+                </div>
+                <div class="search-cell">
+                    <label for="plantNk">プラント名</label>
+                    <input type="text" id="plantNk" name="plantNk"
+                           th:value="${form?.plantNk}"
+                           class="input-wide" maxlength="100" />
+                </div>
+                <div class="search-cell">
+                    <label for="etc">その他(住所など)</label>
+                    <input type="text" id="etc" name="etc"
+                           th:value="${form?.etc}"
+                           class="input-wide" maxlength="200" />
+                </div>
+                <div class="search-cell search-cell-button">
+                    <button type="submit" id="searchBtn" class="btn-primary">検索</button>
+                </div>
+            </div>
+        </form>
+
+        <!-- ========== 納入先情報グリッド ========== -->
+        <!--
+            【変換元】DataGridView_NONYUSAKI
+              7列(6表示+NONYUSAKI_ID hidden) / ReadOnly / Selection=FullRowSelect
+        -->
+        <div class="section-title">&lt;&lt;納入先情報&gt;&gt;</div>
+        <div class="grid-container grid-nonyusaki">
+            <!-- data-frozen-cols：▶列のみ（見出し行も固定）を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table id="nonyusakiGrid" class="data-grid" data-frozen-cols="1" data-no-fill style="width:974px">
+                <colgroup>
+                    <col style="width:46px"/><!-- ▶列（行番号を表示するため46px） -->
+                    <col style="width:93px"/>
+                    <col style="width:220px"/>
+                    <col style="width:160px"/>
+                    <col style="width:120px"/>
+                    <col style="width:180px"/>
+                    <col style="width:155px"/>
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="col-select"></th>
+                        <th class="sortable" data-sort-key="nonyusakiCd">納入先コード<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="nonyusakiNk">納入先名<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="nonyusakikanaKn">納入先カナ名<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="nonyusakieimeiEn">納入先英名<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="nonyusakikojoNk">納入先工場名<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="kyunonyusakiNk">旧納入先名<span class="sort-indicator"></span></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- ========== プラント情報グリッド ========== -->
+        <!--
+            【変換元】DataGridView_PLANT + PLANTDataGridView_CellContentClick
+              10列(7表示+3hidden) / SUPPORT_ID列がリンク → MCM1002U1（見積フラグ=新規）
+        -->
+        <div class="section-title">&lt;&lt;プラント情報&gt;&gt;</div>
+        <div class="grid-container grid-plant">
+            <!-- data-frozen-cols：▶列のみ（見出し行も固定）を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table id="plantGrid" class="data-grid" data-frozen-cols="1" data-no-fill style="width:791px">
+                <colgroup>
+                    <col style="width:46px"/><!-- ▶列（行番号を表示するため46px） -->
+                    <col style="width:80px"/>
+                    <col style="width:240px"/>
+                    <col style="width:70px"/>
+                    <col style="width:115px"/>
+                    <col style="width:80px"/>
+                    <col style="width:80px"/>
+                    <col style="width:80px"/>
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="col-select"></th>
+                        <!-- サポートIDはリンクだがデータ値を表示する列のため並び替えの対象にする（表示文字列で比較） -->
+                        <th class="sortable" data-sort-key="supportId">サポートID<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="plantNk">プラント名<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="nonyuDt">納入日<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="hosyusyusokuDt">保守終息日<span class="sort-indicator"></span></th>
+                        <th class="sortable" data-sort-key="systemkadoyoubi">稼働開始<span class="sort-indicator"></span></th>
+                        <th class="sortable text-right" data-sort-key="systemkadonissu" data-sort-type="number">稼働日数<span class="sort-indicator"></span></th>
+                        <th class="sortable text-right" data-sort-key="systemkadojikan" data-sort-type="number">稼働時間<span class="sort-indicator"></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- 初期表示は先頭納入先のプラント分のみサーバー出力し、JSでキャッシュ取り込み・表示制御する -->
+                    <tr th:each="p, stat : ${plantList}"
+                        th:id="'plantRow_' + ${stat.index}"
+                        th:data-nonyusaki-id="${p.nonyusakiId}"
+                        th:data-plant-id="${p.plantId}"
+                        th:data-nonyusaki-cd="${p.nonyusakiCd}"
+                        th:data-nonyusaki-nk="${p.nonyusakiNk}"
+                        class="plant-row"
+                        style="display:none;"
+                        tabindex="-1">
+                        <td class="col-select">
+                            <label class="row-select-label">
+                                <input type="radio" name="plantRowSelect" class="row-select-radio" tabindex="-1"/>
+                                <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                            </label>
+                            <span class="row-resizer" aria-hidden="true"></span>
+                        </td>
+                        <td>
+                            <a th:href="@{/mcm1002u(mitsumori=1,
+                                                     supportId=${p.supportId},
+                                                     plantNk=${p.plantNk},
+                                                     plantId=${p.plantId},
+                                                     nonyusakiCd=${p.nonyusakiCd},
+                                                     nonyusakiNk=${p.nonyusakiNk},
+                                                     copyFlg=false)}"
+                               class="grid-link"
+                               th:text="${p.supportId}"
+                               tabindex="-1"></a>
+                        </td>
+                        <td th:text="${p.plantNk}"></td>
+                        <td th:text="${p.nonyuDt}"></td>
+                        <td th:text="${p.hosyusyusokuDt}"></td>
+                        <!-- 【VB版準拠】稼働開始は McmHosyujikanYobiDataTable（1=日～7=土）の曜日名で表示する（CPDataGridComboBoxColumn・DisplayStyle=Nothing） -->
+                        <td th:text="${p.systemkadoyoubi == null ? '' : ({'1':'日','2':'月','3':'火','4':'水','5':'木','6':'金','7':'土'}[#strings.trim(p.systemkadoyoubi)] ?: '')}"></td>
+                        <td class="text-right" th:text="${p.systemkadonissu}"></td>
+                        <td class="text-right" th:text="${p.systemkadojikan}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+<script th:inline="javascript">
+window.__MCM1001U_INIT__ = {
+    nonyusakiList: /*[[${nonyusakiList}]]*/ [],
+    apiPlantsUrl: /*[[@{/mcm1001u/api/plants}]]*/ '/mcm1001u/api/plants',
+    mcm1002uUrl: /*[[@{/mcm1002u}]]*/ '/mcm1002u'
+};
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    'use strict';
+
+    const init = window.__MCM1001U_INIT__ || {};
+    const SORT_STORAGE_KEY = 'mcm1001uSort';
+    const DEFAULT_ROW_HEIGHT = 21;
+    const VS_OVERSCAN = 12;
+    const HEADER_HEIGHT = 18;
+    const jaCollator = new Intl.Collator('ja');
+
+    const nonyusakiTable = document.getElementById('nonyusakiGrid');
+    const plantTable = document.getElementById('plantGrid');
+    const nonyusakiContainer = nonyusakiTable ? nonyusakiTable.parentElement : null;
+    const nonyusakiTbody = nonyusakiTable && nonyusakiTable.tBodies[0];
+    const plantTbody = plantTable && plantTable.tBodies[0];
+
+    function normId(v) {
+        if (v === null || v === undefined || v === '') return '';
+        return String(v).replace(/\.0+$/, '');
+    }
+    function strVal(v) {
+        return (v === null || v === undefined) ? '' : String(v);
+    }
+
+    // =========================================================================
+    // データ保持・仮想スクロール（納入先）＋ クライアントキャッシュ（プラント）
+    // =========================================================================
+    const rawNonyusaki = Array.isArray(init.nonyusakiList) ? init.nonyusakiList : [];
+    const nonyusakiRows = rawNonyusaki.map(r => ({
+        id: normId(r.nonyusakiId),
+        cd: strVal(r.nonyusakiCd),
+        nk: strVal(r.nonyusakiNk),
+        kana: strVal(r.nonyusakikanaKn),
+        en: strVal(r.nonyusakieimeiEn),
+        kojo: strVal(r.nonyusakikojoNk),
+        kyu: strVal(r.kyunonyusakiNk)
+    }));
+    const nonyusakiIndexById = new Map();
+    function rebuildCustomerIndex() {
+        nonyusakiIndexById.clear();
+        for (let i = 0; i < nonyusakiRows.length; i++) {
+            nonyusakiIndexById.set(nonyusakiRows[i].id, i);
+        }
+    }
+    rebuildCustomerIndex();
+
+    const customerRowHeights = new Map();
+    const plantsCache = new Map();
+
+    // 初期HTMLのプラント行をキャッシュへ取り込む
+    (function seedPlantsCacheFromInitialDom() {
+        if (plantTbody) {
+            const pRows = plantTbody.querySelectorAll('tr.plant-row[data-nonyusaki-id]');
+            for (let i = 0; i < pRows.length; i++) {
+                const tr = pRows[i];
+                const nId = normId(tr.dataset.nonyusakiId);
+                if (!nId) continue;
+                if (!plantsCache.has(nId)) plantsCache.set(nId, []);
+                plantsCache.get(nId).push({
+                    plantId: normId(tr.dataset.plantId),
+                    nonyusakiId: nId,
+                    nonyusakiCd: strVal(tr.dataset.nonyusakiCd),
+                    nonyusakiNk: strVal(tr.dataset.nonyusakiNk),
+                    supportId: tr.cells[1] ? tr.cells[1].textContent : '',
+                    plantNk: tr.cells[2] ? tr.cells[2].textContent : '',
+                    nonyuDt: tr.cells[3] ? tr.cells[3].textContent : '',
+                    hosyusyusokuDt: tr.cells[4] ? tr.cells[4].textContent : '',
+                    systemkadoyoubi: tr.cells[5] ? tr.cells[5].textContent : '',
+                    systemkadonissu: tr.cells[6] ? tr.cells[6].textContent : '',
+                    systemkadojikan: tr.cells[7] ? tr.cells[7].textContent : ''
+                });
+            }
+        }
+        // サーバー検索結果先頭行のプラントが0件だった場合も空配列としてキャッシュに確定させる
+        if (nonyusakiRows.length > 0) {
+            const serverFirstId = nonyusakiRows[0].id;
+            if (serverFirstId && !plantsCache.has(serverFirstId)) {
+                plantsCache.set(serverFirstId, []);
+            }
+        }
+    })();
+
+    // =========================================================================
+    // O(1) 選択・TabStop 管理
+    // =========================================================================
+    let activeCustomerId = '';
+    let activeCustomerCell = 0;
+    let activeCustomerVisual = true;
+    let activePlantId = '';
+
+    const activeDomState = {
+        nonyusakiGrid: { tr: null, td: null },
+        plantGrid: { tr: null, td: null }
+    };
+
+    function clearDomSelection(tableId) {
+        const st = activeDomState[tableId];
+        if (!st) return;
+        if (st.tr) {
+            st.tr.classList.remove('row-selected');
+            st.tr.tabIndex = -1;
+            const rb = st.tr.querySelector('.row-select-radio');
+            if (rb) rb.checked = false;
+        }
+        if (st.td) {
+            st.td.classList.remove('cell-active');
+        }
+        st.tr = null;
+        st.td = null;
+    }
+
+    function applyDomSelection(tableId, tr, cellIdx, applyVisual) {
+        clearDomSelection(tableId);
+        if (!tr) return;
+        const st = activeDomState[tableId];
+        st.tr = tr;
+        tr.tabIndex = 0;
+        const rb = tr.querySelector('.row-select-radio');
+        if (rb) rb.checked = true;
+        if (applyVisual !== false) {
+            if (cellIdx > 0 && tr.cells[cellIdx]) {
+                st.td = tr.cells[cellIdx];
+                st.td.classList.add('cell-active');
+            } else {
+                tr.classList.add('row-selected');
+            }
+        }
+    }
+
+    // =========================================================================
+    // 列幅リサイズ・横スクロール時の列固定（共通仕様5.7章・5.8章／MCM0019U準拠）
+    // =========================================================================
+    function setupColumnResize(table) {
+        if (!table) return;
+        const container = table.parentElement;
+        const cols = table.querySelectorAll('colgroup col');
+        if (!cols.length) return;
+        function pxOf(col) {
+            const w = parseFloat(col.style.width);
+            return isNaN(w) ? col.getBoundingClientRect().width : w;
+        }
+        const widths = [];
+        cols.forEach(c => widths.push(Math.round(pxOf(c))));
+
+        const frozen = parseInt(table.getAttribute('data-frozen-cols'), 10) || 0;
+        let frozenStyle = null;
+        function updateFrozen() {
+            if (!frozen) return;
+            if (!frozenStyle) { frozenStyle = document.createElement('style'); document.head.appendChild(frozenStyle); }
+            let css = '', left = 0;
+            for (let i = 0; i < frozen && i < cols.length; i++) {
+                css += '#' + table.id + ' tr > th:nth-of-type(' + (i + 1) + '), #' + table.id + ' tr > td:not(.vs-spacer-cell):nth-of-type(' + (i + 1) + ') { left: ' + left + 'px; }\n';
+                left += widths[i] || 0;
+            }
+            frozenStyle.textContent = css;
+            if (container) container.style.scrollPaddingLeft = left + 'px';
+        }
+        function applyWidths() {
+            let total = 0;
+            widths.forEach((w, i) => { cols[i].style.width = w + 'px'; total += w; });
+            table.style.width = total + 'px';
+            updateFrozen();
+        }
+        applyWidths();
+
+        table.querySelectorAll('thead th').forEach((th, idx) => {
+            th.style.position = 'sticky';
+            const handle = document.createElement('span');
+            handle.className = 'col-resizer';
+            th.appendChild(handle);
+            let startX = 0, startW = 0;
+            function onMove(ev) {
+                const x = ev.touches ? ev.touches[0].clientX : ev.clientX;
+                widths[idx] = Math.max(5, Math.round(startW + (x - startX)));
+                applyWidths();
+            }
+            function onUp() {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                document.removeEventListener('touchmove', onMove);
+                document.removeEventListener('touchend', onUp);
+                document.body.classList.remove('col-resizing');
+            }
+            function onDown(ev) {
+                ev.preventDefault(); ev.stopPropagation();
+                startX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+                startW = widths[idx];
+                document.body.classList.add('col-resizing');
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+                document.addEventListener('touchmove', onMove, { passive: false });
+                document.addEventListener('touchend', onUp);
+            }
+            handle.addEventListener('mousedown', onDown);
+            handle.addEventListener('touchstart', onDown, { passive: false });
+        });
+    }
+
+    // =========================================================================
+    // 明細行の高さ調整（委譲イベントのみ・MutationObserver 不使用）
+    // =========================================================================
+    function setupRowResize() {
+        const MIN_HEIGHT = 3;
+        let suppressClick = false;
+        window.addEventListener('click', e => {
+            if (!suppressClick) return;
+            suppressClick = false;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+        window.addEventListener('mousedown', e => {
+            const grip = e.target.closest ? e.target.closest('.mcm1001u-screen .data-grid tbody td.col-select .row-resizer') : null;
+            if (!grip || e.button !== 0) return;
+            const tr = grip.closest('tr');
+            if (!tr) return;
+            const table = tr.closest('table');
+            e.preventDefault();
+            e.stopPropagation();
+            const startY = e.clientY;
+            const startH = tr.getBoundingClientRect().height;
+            document.body.classList.add('row-resizing');
+            suppressClick = true;
+            function onMove(ev) {
+                const h = Math.max(MIN_HEIGHT, Math.round(startH + (ev.clientY - startY)));
+                tr.classList.add('row-resized');
+                tr.style.setProperty('--row-h', h + 'px');
+                if (table && table.id === 'nonyusakiGrid' && tr.dataset.nonyusakiId) {
+                    customerRowHeights.set(tr.dataset.nonyusakiId, h);
+                }
+            }
+            function onUp() {
+                document.body.classList.remove('row-resizing');
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                if (table && table.id === 'nonyusakiGrid') {
+                    renderNonyusakiWindow(true);
+                }
+                setTimeout(() => { suppressClick = false; }, 0);
+            }
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        }, true);
+    }
+
+    // =========================================================================
+    // 仮想スクロール描画（#nonyusakiGrid）
+    // =========================================================================
+    let vsStart = -1;
+    let vsEnd = -1;
+    let vsScrollRaf = 0;
+
+    function rowHeightAt(idx) {
+        if (customerRowHeights.size === 0) return DEFAULT_ROW_HEIGHT;
+        const row = nonyusakiRows[idx];
+        return (row && customerRowHeights.get(row.id)) || DEFAULT_ROW_HEIGHT;
+    }
+
+    function rowOffsetTop(idx) {
+        if (idx <= 0) return 0;
+        if (customerRowHeights.size === 0) return idx * DEFAULT_ROW_HEIGHT;
+        let top = 0;
+        for (let i = 0; i < idx && i < nonyusakiRows.length; i++) {
+            top += rowHeightAt(i);
+        }
+        return top;
+    }
+
+    function computeVisibleRange() {
+        const count = nonyusakiRows.length;
+        if (count === 0) return { start: 0, end: 0, topH: 0, bottomH: 0 };
+        const scrollTop = nonyusakiContainer ? nonyusakiContainer.scrollTop : 0;
+        const viewH = (nonyusakiContainer && nonyusakiContainer.clientHeight) ? nonyusakiContainer.clientHeight : 370;
+
+        if (customerRowHeights.size === 0) {
+            const firstVisible = Math.max(0, Math.floor(scrollTop / DEFAULT_ROW_HEIGHT));
+            const visibleCount = Math.max(1, Math.ceil(viewH / DEFAULT_ROW_HEIGHT) + 1);
+            const start = Math.max(0, firstVisible - VS_OVERSCAN);
+            const end = Math.min(count, firstVisible + visibleCount + VS_OVERSCAN);
+            return {
+                start: start,
+                end: end,
+                topH: start * DEFAULT_ROW_HEIGHT,
+                bottomH: Math.max(0, (count - end) * DEFAULT_ROW_HEIGHT)
+            };
+        }
+
+        let y = 0;
+        let firstVisible = 0;
+        while (firstVisible < count && y + rowHeightAt(firstVisible) <= scrollTop) {
+            y += rowHeightAt(firstVisible);
+            firstVisible++;
+        }
+        let endVisible = firstVisible;
+        let endY = y;
+        while (endVisible < count && endY < scrollTop + viewH) {
+            endY += rowHeightAt(endVisible);
+            endVisible++;
+        }
+        const start = Math.max(0, firstVisible - VS_OVERSCAN);
+        const end = Math.min(count, endVisible + VS_OVERSCAN);
+        let topH = 0;
+        for (let i = 0; i < start; i++) topH += rowHeightAt(i);
+        let bottomH = 0;
+        for (let i = end; i < count; i++) bottomH += rowHeightAt(i);
+        return { start: start, end: end, topH: topH, bottomH: bottomH };
+    }
+
+    function createSpacerRow(heightPx, colSpan) {
+        const tr = document.createElement('tr');
+        tr.className = 'vs-spacer';
+        const td = document.createElement('td');
+        td.colSpan = colSpan;
+        td.className = 'vs-spacer-cell';
+        td.style.height = heightPx + 'px';
+        tr.appendChild(td);
+        return tr;
+    }
+
+    function createCustomerRowElement(row, idx) {
+        const tr = document.createElement('tr');
+        tr.className = 'nonyusaki-row';
+        tr.dataset.nonyusakiId = row.id;
+        tr.dataset.rowIndex = String(idx);
+        const isActive = (row.id === activeCustomerId);
+        tr.tabIndex = isActive ? 0 : -1;
+
+        const customH = customerRowHeights.get(row.id);
+        if (customH !== undefined) {
+            tr.classList.add('row-resized');
+            tr.style.setProperty('--row-h', customH + 'px');
+        }
+
+        const tdSel = document.createElement('td');
+        tdSel.className = 'col-select';
+        const label = document.createElement('label');
+        label.className = 'row-select-label';
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'nonyusakiRowSelect';
+        radio.className = 'row-select-radio';
+        radio.tabIndex = -1;
+        if (isActive) radio.checked = true;
+        const marker = document.createElement('span');
+        marker.className = 'row-marker';
+        const rowNo = document.createElement('span');
+        rowNo.className = 'row-no';
+        rowNo.textContent = String(idx + 1);
+        marker.appendChild(rowNo);
+        label.appendChild(radio);
+        label.appendChild(marker);
+        const grip = document.createElement('span');
+        grip.className = 'row-resizer';
+        grip.setAttribute('aria-hidden', 'true');
+        tdSel.appendChild(label);
+        tdSel.appendChild(grip);
+        tr.appendChild(tdSel);
+
+        const vals = [row.cd, row.nk, row.kana, row.en, row.kojo, row.kyu];
+        for (let c = 0; c < vals.length; c++) {
+            const td = document.createElement('td');
+            td.textContent = vals[c];
+            tr.appendChild(td);
+        }
+
+        if (isActive) {
+            applyDomSelection('nonyusakiGrid', tr, activeCustomerCell, activeCustomerVisual);
+        }
+        return tr;
+    }
+
+    function renderNonyusakiWindow(force) {
+        if (!nonyusakiTbody || nonyusakiRows.length === 0) return;
+
+        const range = computeVisibleRange();
+        if (!force && range.start === vsStart && range.end === vsEnd) {
+            return;
+        }
+        vsStart = range.start;
+        vsEnd = range.end;
+        clearDomSelection('nonyusakiGrid');
+
+        const frag = document.createDocumentFragment();
+        if (range.topH > 0) {
+            frag.appendChild(createSpacerRow(range.topH, 7));
+        }
+        for (let i = range.start; i < range.end; i++) {
+            frag.appendChild(createCustomerRowElement(nonyusakiRows[i], i));
+        }
+        if (range.bottomH > 0) {
+            frag.appendChild(createSpacerRow(range.bottomH, 7));
+        }
+        nonyusakiTbody.replaceChildren(frag);
+    }
+
+    function scrollCustomerIntoView(idx) {
+        if (!nonyusakiContainer || idx < 0 || idx >= nonyusakiRows.length) return;
+        const top = rowOffsetTop(idx);
+        const h = rowHeightAt(idx);
+        const bottom = top + h;
+        const viewTop = nonyusakiContainer.scrollTop;
+        const viewH = nonyusakiContainer.clientHeight || 370;
+        const viewBottom = viewTop + viewH;
+        const minTop = Math.max(0, top - HEADER_HEIGHT);
+        if (top < viewTop + HEADER_HEIGHT) {
+            nonyusakiContainer.scrollTop = minTop;
+        } else if (bottom > viewBottom) {
+            nonyusakiContainer.scrollTop = Math.max(0, bottom - viewH);
+        }
+        renderNonyusakiWindow(true);
+    }
+
+    function ensureCustomerRowElement(idx) {
+        if (!nonyusakiTbody || idx < 0 || idx >= nonyusakiRows.length) return null;
+        const id = nonyusakiRows[idx].id;
+        let tr = nonyusakiTbody.querySelector('tr[data-row-index="' + idx + '"]');
+        if (!tr || normId(tr.dataset.nonyusakiId) !== id) {
+            renderNonyusakiWindow(true);
+            tr = nonyusakiTbody.querySelector('tr[data-row-index="' + idx + '"]');
+        }
+        return tr;
+    }
+
+    if (nonyusakiContainer && nonyusakiRows.length > 0) {
+        nonyusakiContainer.addEventListener('scroll', () => {
+            if (vsScrollRaf) return;
+            vsScrollRaf = window.requestAnimationFrame(() => {
+                vsScrollRaf = 0;
+                renderNonyusakiWindow(false);
+            });
+        }, { passive: true });
+        renderNonyusakiWindow(true);
+    }
+
+    // =========================================================================
+    // プラント一覧描画（XSS対策：createElement + textContent）
+    // =========================================================================
+    function buildMcm1002uUrl(row) {
+        const params = new URLSearchParams();
+        params.set('mitsumori', '1');
+        params.set('supportId', strVal(row.supportId));
+        params.set('plantNk', strVal(row.plantNk));
+        params.set('plantId', strVal(row.plantId));
+        params.set('nonyusakiCd', strVal(row.nonyusakiCd));
+        params.set('nonyusakiNk', strVal(row.nonyusakiNk));
+        params.set('copyFlg', 'false');
+        const base = init.mcm1002uUrl || '/mcm1002u';
+        return base + (base.indexOf('?') === -1 ? '?' : '&') + params.toString();
+    }
+
+    function renderPlantTable(rows) {
+        if (!plantTbody) return;
+        clearDomSelection('plantGrid');
+        if (!rows || rows.length === 0) {
+            plantTbody.replaceChildren();
+            return;
+        }
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < rows.length; i++) {
+            const p = rows[i];
+            const tr = document.createElement('tr');
+            tr.id = 'plantRow_' + i;
+            tr.className = 'plant-row';
+            tr.dataset.nonyusakiId = strVal(p.nonyusakiId);
+            tr.dataset.plantId = strVal(p.plantId);
+            tr.tabIndex = -1;
+
+            const tdSel = document.createElement('td');
+            tdSel.className = 'col-select';
+            const label = document.createElement('label');
+            label.className = 'row-select-label';
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'plantRowSelect';
+            radio.className = 'row-select-radio';
+            radio.tabIndex = -1;
+            const marker = document.createElement('span');
+            marker.className = 'row-marker';
+            const rowNo = document.createElement('span');
+            rowNo.className = 'row-no';
+            rowNo.textContent = String(i + 1);
+            marker.appendChild(rowNo);
+            label.appendChild(radio);
+            label.appendChild(marker);
+            const grip = document.createElement('span');
+            grip.className = 'row-resizer';
+            grip.setAttribute('aria-hidden', 'true');
+            tdSel.appendChild(label);
+            tdSel.appendChild(grip);
+            tr.appendChild(tdSel);
+
+            const tdSup = document.createElement('td');
+            const a = document.createElement('a');
+            a.href = buildMcm1002uUrl(p);
+            a.className = 'grid-link';
+            a.tabIndex = -1;
+            a.textContent = strVal(p.supportId);
+            tdSup.appendChild(a);
+            tr.appendChild(tdSup);
+
+            const fields = [
+                { v: strVal(p.plantNk), right: false },
+                { v: strVal(p.nonyuDt), right: false },
+                { v: strVal(p.hosyusyusokuDt), right: false },
+                { v: strVal(p.systemkadoyoubi), right: false },
+                { v: strVal(p.systemkadonissu), right: true },
+                { v: strVal(p.systemkadojikan), right: true }
+            ];
+            for (let c = 0; c < fields.length; c++) {
+                const td = document.createElement('td');
+                if (fields[c].right) td.className = 'text-right';
+                td.textContent = fields[c].v;
+                tr.appendChild(td);
+            }
+            frag.appendChild(tr);
+        }
+        plantTbody.replaceChildren(frag);
+        if (gridSorters.plantGrid) gridSorters.plantGrid.reapplyDom();
+    }
+
+    // =========================================================================
+    // 列見出しソート（共通仕様9.1章）＋ 再表示時の並び替え引継ぎ
+    // =========================================================================
+    const CUSTOMER_FIELD_BY_KEY = {
+        nonyusakiCd: 'cd',
+        nonyusakiNk: 'nk',
+        nonyusakikanaKn: 'kana',
+        nonyusakieimeiEn: 'en',
+        nonyusakikojoNk: 'kojo',
+        kyunonyusakiNk: 'kyu'
+    };
+
+    const gridSorters = {};
+
+    function cellSortValue(tr, idx, type) {
+        const td = tr.cells[idx];
+        const text = td ? String(td.textContent == null ? '' : td.textContent).trim() : '';
+        if (type === 'number') {
+            const s = text.replace(/[,，￥¥\\]/g, '');
+            const n = parseFloat(s);
+            return (s === '' || isNaN(n)) ? Number.NEGATIVE_INFINITY : n;
+        }
+        return text;
+    }
+
+    function compareSortValues(a, b, type) {
+        if (type === 'number') return a < b ? -1 : (a > b ? 1 : 0);
+        return jaCollator.compare(a, b);
+    }
+
+    function renumberDomGrid(tbody) {
+        if (!tbody) return;
+        let no = 0;
+        const rows = tbody.rows;
+        for (let i = 0; i < rows.length; i++) {
+            const tr = rows[i];
+            if (tr.style.display === 'none') continue;
+            const span = tr.querySelector('.row-no');
+            if (span) {
+                no++;
+                span.textContent = String(no);
+            }
+        }
+    }
+
+    function sortDomTable(table, th, dir) {
+        const tbody = table.tBodies[0];
+        if (!tbody) return;
+        const type = th.getAttribute('data-sort-type') || 'text';
+        const idx = th.cellIndex;
+        const factor = dir === 'asc' ? 1 : -1;
+        const rows = [...tbody.rows];
+        const dataRows = [];
+        const others = [];
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i].querySelector('.row-no')) dataRows.push(rows[i]);
+            else others.push(rows[i]);
+        }
+        const keyed = dataRows.map((tr, i) => ({ tr: tr, v: cellSortValue(tr, idx, type), i: i }));
+        keyed.sort((a, b) => {
+            const c = compareSortValues(a.v, b.v, type);
+            return c !== 0 ? c * factor : a.i - b.i;
+        });
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < keyed.length; i++) frag.appendChild(keyed[i].tr);
+        for (let i = 0; i < others.length; i++) frag.appendChild(others[i]);
+        tbody.appendChild(frag);
+        renumberDomGrid(tbody);
+    }
+
+    function setupHeaderSort(table) {
+        if (!table) return;
+        const tbody = table.tBodies[0];
+        const headers = [...table.querySelectorAll('thead th.sortable')];
+        if (!tbody || !headers.length) return;
+        const state = { th: null, dir: null };
+        let downOnGrip = false;
+
+        function updateIndicators() {
+            headers.forEach(th => {
+                const ind = th.querySelector('.sort-indicator');
+                if (ind) ind.textContent = (th === state.th) ? (state.dir === 'asc' ? '▲' : '▼') : '';
+                th.classList.toggle('sorted', th === state.th);
+            });
+        }
+
+        function sortBy(th, dir, options) {
+            const silent = options && options.silent;
+            state.th = th;
+            state.dir = dir;
+            if (table.id === 'nonyusakiGrid') {
+                const key = th.getAttribute('data-sort-key');
+                const field = CUSTOMER_FIELD_BY_KEY[key];
+                if (field && nonyusakiRows.length > 0) {
+                    const factor = dir === 'asc' ? 1 : -1;
+                    const decorated = nonyusakiRows.map((r, i) => ({
+                        r: r,
+                        v: String(r[field] || '').trim(),
+                        i: i
+                    }));
+                    decorated.sort((a, b) => {
+                        const c = jaCollator.compare(a.v, b.v);
+                        return c !== 0 ? c * factor : a.i - b.i;
+                    });
+                    for (let i = 0; i < decorated.length; i++) {
+                        nonyusakiRows[i] = decorated[i].r;
+                    }
+                    rebuildCustomerIndex();
+                    if (!silent) {
+                        if (activeCustomerId && nonyusakiIndexById.has(activeCustomerId)) {
+                            scrollCustomerIntoView(nonyusakiIndexById.get(activeCustomerId));
+                        } else {
+                            renderNonyusakiWindow(true);
+                        }
+                    }
+                }
+            } else {
+                sortDomTable(table, th, dir);
+            }
+            updateIndicators();
+        }
+
+        headers.forEach(th => {
+            th.addEventListener('mousedown', e => {
+                downOnGrip = !!(e.target.closest && e.target.closest('.col-resizer'));
+            }, true);
+            th.addEventListener('click', e => {
+                if (downOnGrip || (e.target.closest && e.target.closest('.col-resizer'))) { downOnGrip = false; return; }
+                sortBy(th, (state.th === th && state.dir === 'asc') ? 'desc' : 'asc');
+            });
+        });
+
+        gridSorters[table.id] = {
+            getState: function () {
+                return state.th ? { key: state.th.getAttribute('data-sort-key'), dir: state.dir } : null;
+            },
+            restore: function (saved, options) {
+                if (!saved || (saved.dir !== 'asc' && saved.dir !== 'desc')) return;
+                const th = headers.find(h => h.getAttribute('data-sort-key') === saved.key);
+                if (th) sortBy(th, saved.dir, options);
+            },
+            reapplyDom: function () {
+                if (state.th && state.dir) sortDomTable(table, state.th, state.dir);
+            }
+        };
+    }
+
+    function saveSortStateBeforeReload() {
+        try {
+            const data = {};
+            let any = false;
+            ['nonyusakiGrid', 'plantGrid'].forEach(id => {
+                const s = gridSorters[id] ? gridSorters[id].getState() : null;
+                if (s) { data[id] = s; any = true; }
+            });
+            if (any) sessionStorage.setItem(SORT_STORAGE_KEY, JSON.stringify(data));
+            else sessionStorage.removeItem(SORT_STORAGE_KEY);
+        } catch (ev) {}
+    }
+
+    function restoreSortStateAfterReload() {
+        let raw = null;
+        try { raw = sessionStorage.getItem(SORT_STORAGE_KEY); sessionStorage.removeItem(SORT_STORAGE_KEY); } catch (ev) { raw = null; }
+        if (!raw || /(^|[?&])fresh=true(&|$)/.test(location.search.replace(/^\?/, ''))) return;
+        let saved = null;
+        try { saved = JSON.parse(raw); } catch (ev) { saved = null; }
+        if (!saved) return;
+        ['nonyusakiGrid', 'plantGrid'].forEach(id => {
+            if (gridSorters[id] && saved[id]) gridSorters[id].restore(saved[id], { silent: true });
+        });
+        renderNonyusakiWindow(true);
+    }
+
+    setupColumnResize(nonyusakiTable);
+    setupColumnResize(plantTable);
+    setupHeaderSort(nonyusakiTable);
+    setupHeaderSort(plantTable);
+    setupRowResize();
+    restoreSortStateAfterReload();
+
+    const searchForm = document.querySelector('form.search-area');
+    if (searchForm) searchForm.addEventListener('submit', saveSortStateBeforeReload);
+    if (plantTbody) {
+        plantTbody.addEventListener('click', e => {
+            const a = e.target.closest ? e.target.closest('a.grid-link') : null;
+            if (!a || e.button !== 0 || e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return;
+            saveSortStateBeforeReload();
+        });
+    }
+
+    // =========================================================================
+    // オンデマンド API 取得（AbortController ＋ 最新要求シーケンス管理）
+    // =========================================================================
+    let customerSeq = 0;
+    let plantsAbortCtrl = null;
+    let customerFetchTimer = 0;
+
+    async function loadPlantsForCustomer(nonyusakiId) {
+        const key = normId(nonyusakiId);
+        if (plantsCache.has(key)) {
+            return plantsCache.get(key);
+        }
+        if (plantsAbortCtrl) plantsAbortCtrl.abort();
+        plantsAbortCtrl = new AbortController();
+        const url = (init.apiPlantsUrl || '/mcm1001u/api/plants') + '?nonyusakiId=' + encodeURIComponent(key);
+        const res = await fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            signal: plantsAbortCtrl.signal
+        });
+        if (res.redirected && res.url && res.url.indexOf('/login') !== -1) {
+            window.location.href = res.url;
+            return [];
+        }
+        let data = null;
+        try {
+            data = await res.json();
+        } catch (parseErr) {
+            data = null;
+        }
+        if (!res.ok) {
+            const msg = (data && data.error) ? data.error : '処理中にエラーが発生しました。再度検索してから操作してください。';
+            throw new Error(msg);
+        }
+        const plants = (data && Array.isArray(data.plants)) ? data.plants : [];
+        plantsCache.set(key, plants);
+        return plants;
+    }
+
+    // =========================================================================
+    // 親子連動選択ロジック（クリック / 初期選択 / キー操作）
+    // =========================================================================
+    function firstPlantRow() {
+        return (plantTbody && plantTbody.rows.length > 0 && plantTbody.rows[0].classList.contains('plant-row'))
+            ? plantTbody.rows[0]
+            : null;
+    }
+
+    function choosePlant(row, cellIdx, applyVisual) {
+        if (!row) {
+            activePlantId = '';
+            clearDomSelection('plantGrid');
+            return;
+        }
+        activePlantId = normId(row.dataset.plantId);
+        applyDomSelection('plantGrid', row, cellIdx, applyVisual);
+    }
+
+    async function chooseCustomerById(customerId, cellIdx, applyVisual, options) {
+        const mySeq = ++customerSeq;
+        if (customerFetchTimer) {
+            clearTimeout(customerFetchTimer);
+            customerFetchTimer = 0;
+        }
+
+        const cId = normId(customerId);
+        activeCustomerId = cId;
+        activeCustomerCell = cellIdx || 0;
+        activeCustomerVisual = (applyVisual !== false);
+
+        if (cId && nonyusakiIndexById.has(cId)) {
+            const idx = nonyusakiIndexById.get(cId);
+            const tr = nonyusakiTbody ? nonyusakiTbody.querySelector('tr[data-row-index="' + idx + '"]') : null;
+            if (tr) {
+                applyDomSelection('nonyusakiGrid', tr, activeCustomerCell, activeCustomerVisual);
+            } else {
+                clearDomSelection('nonyusakiGrid');
+            }
+        } else {
+            clearDomSelection('nonyusakiGrid');
+        }
+
+        if (!cId) {
+            renderPlantTable([]);
+            choosePlant(null, 0, false);
+            return;
+        }
+
+        const plantCellOnCascade = (options && typeof options.plantCellIdx === 'number') ? options.plantCellIdx : 0;
+        const plantVisualOnCascade = !!(options && options.plantApplyVisual);
+
+        if (plantsCache.has(cId)) {
+            renderPlantTable(plantsCache.get(cId));
+            choosePlant(firstPlantRow(), plantCellOnCascade, plantVisualOnCascade);
+            return;
+        }
+
+        const debounceMs = (options && options.debounceMs) ? options.debounceMs : 0;
+        if (debounceMs > 0) {
+            await new Promise(resolve => {
+                customerFetchTimer = setTimeout(() => {
+                    customerFetchTimer = 0;
+                    resolve();
+                }, debounceMs);
+            });
+            if (mySeq !== customerSeq) return;
+        }
+
+        try {
+            const plants = await loadPlantsForCustomer(cId);
+            if (mySeq !== customerSeq) return;
+            renderPlantTable(plants);
+            choosePlant(firstPlantRow(), plantCellOnCascade, plantVisualOnCascade);
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            if (mySeq !== customerSeq) return;
+            renderPlantTable([]);
+            choosePlant(null, 0, false);
+            alert(err.message || 'プラント情報の取得に失敗しました。');
+        }
+    }
+
+    function chooseCustomer(row, td, options) {
+        if (!row || !row.hasAttribute('data-nonyusaki-id')) return Promise.resolve();
+        const cellIdx = (td && !td.classList.contains('col-select')) ? td.cellIndex : 0;
+        return chooseCustomerById(row.dataset.nonyusakiId, cellIdx, true, options);
+    }
+
+    if (nonyusakiTbody) {
+        nonyusakiTbody.addEventListener('click', e => {
+            const tr = e.target.closest ? e.target.closest('tr.nonyusaki-row') : null;
+            if (!tr) return;
+            const td = e.target.closest('td');
+            if (!td) return;
+            chooseCustomer(tr, td);
+        });
+    }
+    if (plantTbody) {
+        plantTbody.addEventListener('click', e => {
+            const tr = e.target.closest ? e.target.closest('tr.plant-row') : null;
+            if (!tr) return;
+            const td = e.target.closest('td');
+            if (!td) return;
+            const cellIdx = !td.classList.contains('col-select') ? td.cellIndex : 0;
+            choosePlant(tr, cellIdx, true);
+        });
+    }
+
+    // 初期表示時の先頭行選択（VB版準拠：先頭納入先の「▶の右隣のセル」＋先頭プラントの「▶の右隣のセル」）
+    (async function initializeSelection() {
+        if (nonyusakiRows.length === 0) {
+            renderPlantTable([]);
+            choosePlant(null, 0, false);
+            return;
+        }
+        const firstRow = nonyusakiRows[0];
+        scrollCustomerIntoView(0);
+        await chooseCustomerById(firstRow.id, 1, true, { plantCellIdx: 1, plantApplyVisual: true });
+    })();
+
+    // =========================================================================
+    // キーボード操作（共通仕様5.1／5.1.1／5.6／7章。MCM1003U準拠）
+    // =========================================================================
+    function shownPlantRows() {
+        if (!plantTbody) return [];
+        const out = [];
+        const rows = plantTbody.rows;
+        for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            if (r.style.display !== 'none' && r.classList.contains('plant-row')) {
+                out.push(r);
+            }
+        }
+        return out;
+    }
+
+    document.addEventListener('keydown', e => {
+        const t = e.target;
+        if (!t || !t.closest || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+        const tr = t.closest('tbody tr');
+        const table = tr && tr.closest('table');
+        if (!table || (table.id !== 'nonyusakiGrid' && table.id !== 'plantGrid') || t !== tr) return;
+        if (tr.classList.contains('vs-spacer')) return;
+
+        let key = e.key;
+        const cells = [...tr.cells];
+        const curCell = tr.querySelector('td.cell-active');
+        const idx = curCell ? cells.indexOf(curCell) : 0;
+
+        if (key === 'Enter') {
+            e.preventDefault();
+            key = 'ArrowDown';
+        }
+
+        if (key === ' ' || key === 'Spacebar') {
+            e.preventDefault();
+            const lk = curCell && curCell.querySelector('a');
+            if (lk) { if (!e.repeat) lk.click(); return; }
+            if (!curCell) {
+                if (table.id === 'nonyusakiGrid') chooseCustomer(tr, cells[0]);
+                else choosePlant(tr, 0, true);
+            }
+            return;
+        }
+
+        if (table.id === 'nonyusakiGrid') {
+            const curRowIdx = parseInt(tr.dataset.rowIndex, 10);
+            if (isNaN(curRowIdx) || curRowIdx < 0 || curRowIdx >= nonyusakiRows.length) return;
+
+            function goCustomer(targetRowIdx, targetColIdx) {
+                const targetRow = nonyusakiRows[targetRowIdx];
+                if (!targetRow) return;
+                const cellIdx = targetColIdx > 0 ? targetColIdx : 0;
+                const isCached = plantsCache.has(targetRow.id);
+                const opts = (e.repeat && !isCached) ? { debounceMs: 80 } : undefined;
+                scrollCustomerIntoView(targetRowIdx);
+                chooseCustomerById(targetRow.id, cellIdx, true, opts);
+                const targetTr = ensureCustomerRowElement(targetRowIdx);
+                if (targetTr) {
+                    targetTr.focus({ preventScroll: true });
+                    const targetTd = targetTr.cells[cellIdx] || targetTr.cells[0];
+                    if (targetTd) targetTd.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }
+            }
+
+            if (key === 'ArrowRight' || key === 'ArrowLeft') {
+                e.preventDefault();
+                if (curCell) {
+                    const n = key === 'ArrowRight' ? Math.min(cells.length - 1, idx + 1) : Math.max(1, idx - 1);
+                    if (n !== idx) goCustomer(curRowIdx, n);
+                } else if (key === 'ArrowRight' && cells[1]) {
+                    goCustomer(curRowIdx, 1);
+                }
+                return;
+            }
+            if (key === 'ArrowDown' || key === 'ArrowUp') {
+                e.preventDefault();
+                const nextIdx = curRowIdx + (key === 'ArrowDown' ? 1 : -1);
+                if (nextIdx < 0 || nextIdx >= nonyusakiRows.length) return;
+                const targetCol = curCell ? Math.min(idx, cells.length - 1) : 0;
+                goCustomer(nextIdx, targetCol);
+                return;
+            }
+            if (key === 'Tab') {
+                let targetRowIdx = -1;
+                let targetColIdx = -1;
+                if (!e.shiftKey) {
+                    if (idx < cells.length - 1) { targetRowIdx = curRowIdx; targetColIdx = idx + 1; }
+                    else if (curRowIdx + 1 < nonyusakiRows.length) { targetRowIdx = curRowIdx + 1; targetColIdx = 1; }
+                } else {
+                    if (idx > 1) { targetRowIdx = curRowIdx; targetColIdx = idx - 1; }
+                    else if (curRowIdx - 1 >= 0) { targetRowIdx = curRowIdx - 1; targetColIdx = cells.length - 1; }
+                }
+                if (targetRowIdx >= 0) {
+                    e.preventDefault();
+                    goCustomer(targetRowIdx, targetColIdx);
+                }
+            }
+            return;
+        }
+
+        const rows = shownPlantRows();
+        function goPlant(td) {
+            const r = td.parentElement;
+            const cIdx = !td.classList.contains('col-select') ? td.cellIndex : 0;
+            choosePlant(r, cIdx, true);
+            r.focus({ preventScroll: true });
+            td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+
+        if (key === 'ArrowRight' || key === 'ArrowLeft') {
+            e.preventDefault();
+            if (curCell) {
+                const n = key === 'ArrowRight' ? Math.min(cells.length - 1, idx + 1) : Math.max(1, idx - 1);
+                if (n !== idx) goPlant(cells[n]);
+            } else if (key === 'ArrowRight' && cells[1]) {
+                goPlant(cells[1]);
+            }
+            return;
+        }
+        if (key === 'ArrowDown' || key === 'ArrowUp') {
+            e.preventDefault();
+            const adj = rows[rows.indexOf(tr) + (key === 'ArrowDown' ? 1 : -1)];
+            if (!adj) return;
+            goPlant(curCell ? adj.cells[Math.min(idx, adj.cells.length - 1)] : adj.cells[0]);
+            return;
+        }
+        if (key === 'Tab') {
+            let target = null;
+            if (!e.shiftKey) {
+                if (idx < cells.length - 1) target = cells[idx + 1];
+                else { const nx = rows[rows.indexOf(tr) + 1]; target = nx && nx.cells[1]; }
+            } else {
+                if (idx > 1) target = cells[idx - 1];
+                else { const pv = rows[rows.indexOf(tr) - 1]; target = pv && pv.cells[pv.cells.length - 1]; }
+            }
+            if (target) { e.preventDefault(); goPlant(target); }
+        }
+    });
+});
+</script>
+</div>
+
+</body>
+</html>

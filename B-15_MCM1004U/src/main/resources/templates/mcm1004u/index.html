@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<!-- 変換元: Mcm1004uScreen.Designer.vb + Mcm1004uTabControl.Designer.vb
+     DataGridView -> table + th:each / WinForms TabControl -> Bootstrap tabs
+     ConfirmMessage -> Web共通確認ダイアログ -->
+<html xmlns:th="http://www.thymeleaf.org" lang="ja"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>取引先見積内容（MCM1004U）</title><link rel="stylesheet" th:href="@{/css/common.css(v=20260929-mcm-grid)}"/><link rel="stylesheet" th:href="@{/css/mcm1004u.css(v=20261125-font)}"/><!-- [不具合修正] 「閉じる」押下時にメニューへ遷移せずタブを閉じるため、共通の閉じる処理(common.js)を読み込む -->
+<script th:src="@{/js/common.js(v=20261205-progress)}"></script><link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/><script defer th:src="@{/js/mcm-notifications.js(v=20261015)}"></script>
+<!-- グリッド操作（列幅・行高の調整、列固定、並び替え、行選択・セル選択・セル編集のキー操作）。業務処理は含まない -->
+<script defer th:src="@{/js/mcm1004u.js(v=20261206-perf)}"></script></head><body class="mcm1004u-screen">
+<!-- [不一致修正] VB版 CPBaseForm 準拠：遷移履歴がある場合はヘッダー左に「戻る」（呼出元画面へ）、右の「閉じる」はメニューへ戻る -->
+<!-- 画面見出し帯（共通仕様1.1章）：画面名を中央に置き、右側に「Confidential(秘)」・担当者名（ログインID）・「閉じる」を順に表示する -->
+<header class="header"><div class="header-left"><a class="btn-close" id="backButton" th:href="@{/mcm1004u/back}">戻る</a></div><div class="header-center"><h1>取引先見積内容（MCM1004U）</h1></div><div class="header-right"><span class="confidential-mark">Confidential(秘)</span><span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span><a class="btn-close" id="closeButton" th:href="@{/mcm1004u/close}">閉じる</a></div></header><main class="screen-scroll"><div class="screen-canvas">
+
+<!-- メッセージ -->
+<th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+
+
+<!-- ヘッダ部 (ReadOnly) -->
+<div class="header-section"><label style="left:9px;top:2px" for="info-jotaiDisplay">状態</label><input id="info-jotaiDisplay" class="ro-field" readonly tabindex="-1" th:value="${form.jotaiDisplay}" th:title="${form.jotaiDisplay}" style="left:85px;top:2px;width:43px"/><label style="left:10px;top:23px" for="info-tmIraiNo">見積依頼NO</label><input id="info-tmIraiNo" class="ro-field" readonly tabindex="-1" th:value="${form.tmIraiNo}" th:title="${form.tmIraiNo}" style="left:85px;top:23px;width:100px"/><label style="left:10px;top:44px" for="info-mitsumoriDt">見積日付</label><input id="info-mitsumoriDt" class="ro-field" readonly tabindex="-1" th:value="${form.mitsumoriDt}" th:title="${form.mitsumoriDt}" style="left:85px;top:44px;width:90px"/><label style="left:9px;top:65px" for="info-keiyakujikantai">契約時間帯</label><input id="info-keiyakujikantai" class="ro-field" readonly tabindex="-1" th:value="${form.keiyakujikantai}" th:title="${form.keiyakujikantai}" style="left:85px;top:65px;width:30px;text-align:right"/><label style="left:275px;top:2px" for="info-torihikisakiNk">取引先</label><input id="info-torihikisakiNk" class="ro-field" readonly tabindex="-1" th:value="${form.torihikisakiNk}" th:title="${form.torihikisakiNk}" style="left:344px;top:2px;width:309px"/><label style="left:275px;top:23px" for="info-nonyusakiNk">納入先</label><input id="info-nonyusakiNk" class="ro-field" readonly tabindex="-1" th:value="${form.nonyusakiNk}" th:title="${form.nonyusakiNk}" style="left:344px;top:23px;width:282px"/><label style="left:275px;top:44px" for="info-supportId">サポートID</label><input id="info-supportId" class="ro-field" readonly tabindex="-1" th:value="${form.supportId}" th:title="${form.supportId}" style="left:344px;top:44px;width:70px"/><label style="left:439px;top:44px" for="info-plantNk">プラント名</label><input id="info-plantNk" class="ro-field" readonly tabindex="-1" th:value="${form.plantNk}" th:title="${form.plantNk}" style="left:505px;top:44px;width:422px"/><label style="left:275px;top:65px" for="info-iraijigyosyoNk">依頼事業所</label><input id="info-iraijigyosyoNk" class="ro-field" readonly tabindex="-1" th:value="${form.iraijigyosyoNk}" th:title="${form.iraijigyosyoNk}" style="left:344px;top:65px;width:373px"/><label style="left:731px;top:65px" for="info-iraitantosya">依頼担当者</label><input id="info-iraitantosya" class="ro-field" readonly tabindex="-1" th:value="${form.iraitantosya}" th:title="${form.iraitantosya}" style="left:802px;top:65px;width:125px"/>
+<!-- [不一致修正] 画面幅が広がってもVBのように画面右端に追従させるため、left絶対座標ではなく
+     header-audit（period-auditと同様のright基準配置）で登録日時～更新者をまとめる -->
+<!-- [要望対応] 下部（各タブ内）の登録日時～更新者(.period-audit)と列位置を揃えるため、
+     幅の指定はCSS(.header-audit-row input)に委ね、個別のinline widthは持たない -->
+<div class="header-audit">
+  <div class="header-audit-row"><label for="info-createdDt">登録日時</label><input id="info-createdDt" class="ro-field" readonly tabindex="-1" th:value="${form.createdDt}" th:title="${form.createdDt}"/></div>
+  <div class="header-audit-row"><label for="info-createdBy">登録者</label><input id="info-createdBy" class="ro-field" readonly tabindex="-1" th:value="${form.createdBy}" th:title="${form.createdBy}"/></div>
+  <div class="header-audit-row"><label for="info-lastupdateDt">更新日時</label><input id="info-lastupdateDt" class="ro-field" readonly tabindex="-1" th:value="${form.lastupdateDt}" th:title="${form.lastupdateDt}"/></div>
+  <div class="header-audit-row"><label for="info-lastupdateBy">更新者</label><input id="info-lastupdateBy" class="ro-field" readonly tabindex="-1" th:value="${form.lastupdateBy}" th:title="${form.lastupdateBy}"/></div>
+</div>
+</div>
+<form id="estimateForm" th:action="@{/mcm1004u/update}" method="post" th:object="${form}" th:attr="data-precheck-url=@{/mcm1004u/precheck},data-view-flg=${form.viewFlg}">
+<input type="hidden" th:field="*{tmKeiyakujikanId}" /><input type="hidden" name="workflowToken" th:value="${workflowToken}"/><input type="hidden" th:field="*{selectedIndex}"/><input type="hidden" name="field" id="dateField"/><button type="submit" hidden id="datesSubmit" th:formaction="@{/mcm1004u/dates}"></button>
+<input type="hidden" th:field="*{tmIraiId}" />
+<input type="hidden" th:field="*{jotai}" />
+<input type="hidden" th:field="*{seniMotoKbn}" />
+
+<ul class="nav nav-tabs" role="tablist">
+  <li th:each="tab, stat : *{tabs}" class="nav-item">
+    <button class="nav-link" th:classappend="${stat.index == 0 ? 'active' : ''}"
+            type="button" data-bs-toggle="tab"
+            th:attr="data-bs-target='#tab-' + ${stat.index}"
+            th:text="${tab.tabLabel}"></button>
+  </li>
+</ul>
+
+<div class="tab-content">
+<div th:each="tab, stat : *{tabs}" class="tab-pane fade"
+     th:classappend="${stat.index == 0 ? 'show active' : ''}"
+     th:id="'tab-' + ${stat.index}">
+
+  <input type="hidden" th:field="*{tabs[__${stat.index}__].tmKikanId}" />
+
+  <div class="period-summary">
+<!-- [不一致修正] VB版準拠：日付はテキストボックスへ yyyy/MM/dd で直接入力する（カレンダー・「年/月/日」表示は無し） -->
+<div class="period-row"><label>期間</label><input type="text" class="date-input required" autocomplete="off" th:field="*{tabs[__${stat.index}__].kaisiDt}" th:readonly="${!form.viewFlg}"/><span>～</span><input type="text" class="date-input" autocomplete="off" th:field="*{tabs[__${stat.index}__].syuryoDt}" th:readonly="${!form.viewFlg}"/></div>
+<div class="quote-row"><label>取引先見積NO</label><input type="text" th:field="*{tabs[__${stat.index}__].tmMitsumoriNo}" th:readonly="${!form.viewFlg}"/><label>回答日</label><input type="text" class="date-input" autocomplete="off" th:field="*{tabs[__${stat.index}__].kaitoDt}" th:readonly="${!form.viewFlg}"/></div>
+<div class="biko-area"><label>備考</label><textarea th:field="*{tabs[__${stat.index}__].biko}" th:readonly="${!form.viewFlg}"></textarea></div>
+<div class="standard-summary"><div class="grid-heading">≪標準価格≫</div><label>合計</label><span class="price-ro" th:text="${tab.hyojungokeiKin}"></span></div>
+<div class="price-summary"><div class="grid-heading">≪仕切価格≫</div><div class="price-row"><label>小計</label><span class="price-ro" th:text="${tab.sikirisyokeiKin}"></span></div><div class="price-row"><label>出精値引き</label><input type="text" th:field="*{tabs[__${stat.index}__].syusseinebikiKin}" th:readonly="${!form.viewFlg}" class="price-input yen-input"/></div><div class="price-row"><label>合計</label><span class="price-ro" th:text="${tab.sikirigokeiKin}"></span></div></div>
+<div class="period-audit"><div><label>登録日時</label><span class="ro-field" th:text="${tab.createdDt}" th:title="${tab.createdDt}"></span></div><div><label>登録者</label><span class="ro-field" th:text="${tab.createdBy}" th:title="${tab.createdBy}"></span></div><div><label>更新日時</label><span class="ro-field" th:text="${tab.lastupdateDt}" th:title="${tab.lastupdateDt}"></span></div><div><label>更新者</label><span class="ro-field" th:text="${tab.lastupdateBy}" th:title="${tab.lastupdateBy}"></span></div></div></div>
+  <!-- [要望対応] MCM1005U準拠：共通仕様5.9のグリッド配色(mcm-grid)と先頭の行選択列(row-pointer)に統一 -->
+  <!-- 種別B（セル編集）グリッド。data-frozen-cols：▶・機器構成名・製造メーカー・品名・型式の5列（VB版の Frozen 列）を横スクロール時に固定する／
+       data-no-fill：列幅を画面幅に合わせて広げない。列幅は colgroup で持ち、mcm1004u.js が列幅の変更・列固定の left 値を設定する -->
+  <div class="table-responsive tanka-scroll mcm-grid"><table class="tanka-table" th:id="'tankaGrid' + ${stat.index}" data-frozen-cols="5" data-no-fill style="width:2477px">
+    <!-- 【見出し幅調整】見出し名（12px）＋左余白4px＋▲▼表示分16px＋罫線1px＋余裕3px が収まる幅にする（製造メーカー95→96、パック契約60→84、点検35→48）。
+         備考100→200（2倍）、登録者・更新者90→180（登録者の2倍・同幅） -->
+    <colgroup><col style="width:44px"/><col style="width:125px"/><col style="width:96px"/><col style="width:130px"/><col style="width:130px"/><col style="width:55px"/><col style="width:40px"/><col style="width:80px"/><col style="width:90px"/><col style="width:80px"/><col style="width:90px"/><col style="width:84px"/><col style="width:100px"/><col style="width:200px"/><col style="width:48px"/><col style="width:90px"/><col style="width:115px"/><col style="width:200px"/><col style="width:100px"/><col style="width:110px"/><col style="width:180px"/><col style="width:110px"/><col style="width:180px"/></colgroup>
+    <!-- 列見出しクリックによる並び替え（共通仕様9.1章）：▶列と、リンクだけの照会列以外の th に sortable を付ける -->
+    <thead><tr><th class="row-pointer frozen" aria-label="行番号・行選択"></th><th class="frozen sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th><th class="frozen sortable" data-sort-key="seizomakerNk">製造メーカー<span class="sort-indicator"></span></th><th class="frozen sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th><th class="frozen sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="suryoNm" data-sort-type="number">数量<span class="sort-indicator"></span></th><th>照会</th><th class="sortable" data-sort-key="hyojunKin" data-sort-type="number">標準価格<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="hyojunkeiKin" data-sort-type="number">標準価格計<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="sikiriKin" data-sort-type="number">仕切価格<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="sikirikeiKin" data-sort-type="number">仕切価格計<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="packFlg" data-sort-type="checkbox">パック契約<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="keiyakunaiyo">契約内容<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="torihosyujikanId">保守契約時間<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="tenkenumu" data-sort-type="checkbox">点検<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="hosyuhoho">保守方法<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="servicekeitai">サービス形態<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="tehaiseiban">手配製番<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="createdDt" data-sort-type="date">登録日時<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="createdBy">登録者<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="lastupdateDt" data-sort-type="date">更新日時<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="lastupdateBy">更新者<span class="sort-indicator"></span></th></tr></thead>
+    <tbody><tr th:each="row, rstat : ${tab.tankaRows}">
+      <td class="row-pointer frozen" th:tabindex="${rstat.index == 0 ? 0 : -1}" role="button" th:aria-label="${rstat.count} + '行目を選択'" aria-pressed="false"><span class="row-head-content"><span class="row-marker" aria-hidden="true">▶</span><span class="row-number" th:text="${rstat.count}"></span></span><span class="row-resizer" aria-hidden="true"></span></td>
+      <td class="frozen" th:text="${row.kikikoseiNk}"></td>
+      <td class="frozen" th:text="${row.seizomakerNk}"></td>
+      <td class="frozen" th:text="${row.kikihinmeiNk}"></td>
+      <td class="frozen" th:text="${row.kikikatashiki}"></td>
+      <td class="text-end col-suryo" th:text="${row.suryoNm}"></td>
+      <td><button type="submit" class="inquiry-link" name="rowIndex" th:value="${rstat.index}" th:formaction="@{/mcm1004u/inquiry}" formtarget="mcm1007uInquiry" th:disabled="${row.atsukaikikiId == null}" tabindex="-1">照会</button></td>
+      <td><input type="text" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].hyojunKin}" readonly="readonly" class="price-input yen-input grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" tabindex="-1" /></td>
+      <td class="text-end col-hyojunkei" th:text="${row.hyojunkeiKin}"></td>
+      <td><input type="text" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].sikiriKin}" readonly="readonly" class="price-input yen-input grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" tabindex="-1" /></td>
+      <td class="text-end col-sikirikei" th:text="${row.sikirikeiKin}"></td>
+      <td class="text-center"><input type="checkbox" class="grid-check" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].packFlg}" th:disabled="${!form.viewFlg}" value="1" tabindex="-1" /></td>
+      <td><input type="text" class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].keiyakunaiyo}" readonly="readonly" tabindex="-1" /></td>
+      <td><select class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].torihosyujikanId}" th:disabled="${!form.viewFlg}" data-lazy-options="tpl-hoshu" tabindex="-1"><option th:if="${row.torihosyujikanId == null}" value="" selected="selected"></option><option th:if="${row.torihosyujikanId != null}" th:with="k=${row.torihosyujikanId.stripTrailingZeros().toPlainString()}" th:value="${form.hoshuOptions.containsKey(k) ? k : row.torihosyujikanId}" th:text="${form.hoshuOptions.containsKey(k) ? form.hoshuOptions.get(k) : ('登録済み（ID ' + k + '）')}" selected="selected"></option></select></td>
+      <td class="text-center"><input type="checkbox" class="grid-check" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].tenkenumu}" th:disabled="${!form.viewFlg}" value="1" tabindex="-1" /></td>
+      <td><select class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].hosyuhoho}" th:disabled="${!form.viewFlg}" data-lazy-options="tpl-methods" tabindex="-1"><option th:if="${row.hosyuhoho == null or #strings.isEmpty(row.hosyuhoho)}" value="" selected="selected"></option><option th:if="${row.hosyuhoho != null and !#strings.isEmpty(row.hosyuhoho)}" th:value="${row.hosyuhoho}" th:text="${methods.containsKey(row.hosyuhoho) ? methods.get(row.hosyuhoho) : ('登録済み（' + row.hosyuhoho + '）')}" selected="selected"></option></select></td>
+      <td><select class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].servicekeitai}" th:disabled="${!form.viewFlg}" data-lazy-options="tpl-services" tabindex="-1"><option th:if="${row.servicekeitai == null or #strings.isEmpty(row.servicekeitai)}" value="" selected="selected"></option><option th:if="${row.servicekeitai != null and !#strings.isEmpty(row.servicekeitai)}" th:value="${row.servicekeitai}" th:text="${services.containsKey(row.servicekeitai) ? services.get(row.servicekeitai) : ('登録済み（' + row.servicekeitai + '）')}" selected="selected"></option></select></td>
+      <td><input type="text" class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].biko}" readonly="readonly" tabindex="-1" />
+      <!-- [要望対応] 手配製番セルを表示専用セル（共通仕様5.9のグレー）として扱うため、hiddenは入力部品を持つ備考セルへ置く -->
+      <input type="hidden" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].tmTankaId}" />
+      <input type="hidden" th:field="*{tabs[__${stat.index}__].tankaRows[__${rstat.index}__].tmKikimeisaiId}" /></td>
+      <td><span th:text="${row.tehaiseiban}"></span></td>
+      <td th:text="${row.createdDt}" th:title="${row.createdDt}"></td><td th:text="${row.createdBy}" th:title="${row.createdBy}"></td><td th:text="${row.lastupdateDt}" th:title="${row.lastupdateDt}"></td><td th:text="${row.lastupdateBy}" th:title="${row.lastupdateBy}"></td>
+    </tr></tbody>
+  </table></div>
+
+  <div class="grid-heading tenken-heading">≪点検情報≫</div>
+  <!-- 種別B（セル編集）グリッド。data-frozen-cols：▶・機器構成名・機器品名・機器型式の4列（VB版の Frozen 列）を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+  <div class="table-responsive tenken-scroll mcm-grid"><table class="tenken-table" th:id="'tenkenGrid' + ${stat.index}" data-frozen-cols="4" data-no-fill style="width:1559px">
+    <!-- 備考130→260（2倍）、登録者・更新者90→180（登録者の2倍・同幅） -->
+    <colgroup><col style="width:44px"/><col style="width:155px"/><col style="width:155px"/><col style="width:155px"/><col style="width:55px"/><col style="width:80px"/><col style="width:75px"/><col style="width:260px"/><col style="width:110px"/><col style="width:180px"/><col style="width:110px"/><col style="width:180px"/></colgroup>
+    <thead><tr><th class="row-pointer frozen" aria-label="行番号・行選択"></th><th class="frozen sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th><th class="frozen sortable" data-sort-key="kikihinmeiNk">機器品名<span class="sort-indicator"></span></th><th class="frozen sortable" data-sort-key="kikikatashiki">機器型式<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="tenkenkaisu" data-sort-type="number">回数<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="tenkenkanoyobi">可能曜日<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="yakantaioumu" data-sort-type="checkbox">夜間対応<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="createdDt" data-sort-type="date">登録日時<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="createdBy">登録者<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="lastupdateDt" data-sort-type="date">更新日時<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="lastupdateBy">更新者<span class="sort-indicator"></span></th></tr></thead>
+    <tbody><tr th:each="row, rstat : ${tab.tenkenRows}">
+      <td class="row-pointer frozen" th:tabindex="${rstat.index == 0 ? 0 : -1}" role="button" th:aria-label="${rstat.count} + '行目を選択'" aria-pressed="false"><span class="row-head-content"><span class="row-marker" aria-hidden="true">▶</span><span class="row-number" th:text="${rstat.count}"></span></span><span class="row-resizer" aria-hidden="true"></span></td>
+      <td class="frozen" th:text="${row.kikikoseiNk}"></td>
+      <td class="frozen" th:text="${row.kikihinmeiNk}"></td>
+      <td class="frozen" th:text="${row.kikikatashiki}"></td>
+      <td><input type="number" step="any" th:field="*{tabs[__${stat.index}__].tenkenRows[__${rstat.index}__].tenkenkaisu}" readonly="readonly" class="text-end grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" tabindex="-1" /></td>
+      <td><select class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tenkenRows[__${rstat.index}__].tenkenkanoyobi}" th:disabled="${!form.viewFlg}" data-lazy-options="tpl-days" tabindex="-1"><option th:if="${row.tenkenkanoyobi == null or #strings.isEmpty(row.tenkenkanoyobi)}" value="" selected="selected"></option><option th:if="${row.tenkenkanoyobi != null and !#strings.isEmpty(row.tenkenkanoyobi)}" th:value="${row.tenkenkanoyobi}" th:text="${days.containsKey(row.tenkenkanoyobi) ? days.get(row.tenkenkanoyobi) : ('登録済み（' + row.tenkenkanoyobi + '）')}" selected="selected"></option></select></td>
+      <td class="text-center"><input type="checkbox" class="grid-check" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tenkenRows[__${rstat.index}__].yakantaioumu}" th:disabled="${!form.viewFlg}" value="1" tabindex="-1" /></td>
+      <td><input type="text" class="grid-input" th:classappend="${!form.viewFlg ? ' grid-noauth' : ''}" th:field="*{tabs[__${stat.index}__].tenkenRows[__${rstat.index}__].biko}" readonly="readonly" tabindex="-1" />
+      <input type="hidden" th:field="*{tabs[__${stat.index}__].tenkenRows[__${rstat.index}__].tmTenkenId}" />
+      <input type="hidden" th:field="*{tabs[__${stat.index}__].tenkenRows[__${rstat.index}__].tmKikikoseiId}" /></td>
+      <td th:text="${row.createdDt}" th:title="${row.createdDt}"></td><td th:text="${row.createdBy}" th:title="${row.createdBy}"></td><td th:text="${row.lastupdateDt}" th:title="${row.lastupdateDt}"></td><td th:text="${row.lastupdateBy}" th:title="${row.lastupdateBy}"></td>
+    </tr></tbody>
+  </table></div>
+
+</div><!-- /tab-pane -->
+</div><!-- /tab-content -->
+
+<div class="footer-buttons">
+  <button type="submit" th:disabled="${!form.viewFlg}" class="btn btn-secondary" th:formaction="@{/mcm1004u/addTab}" id="addTabButton">タブ追加</button>
+  <div>
+    <button type="button" th:if="${canUnlock}" class="btn btn-warning me-2" id="lockReleaseButton">ロック解除</button>
+    <button type="submit" th:disabled="${!form.viewFlg}" class="btn btn-primary" id="saveButton">登録</button>
+  </div>
+</div>
+</form>
+
+<form id="lockReleaseForm" th:action="@{/mcm1004u/lockRelease}" method="post" style="display:none">
+<input type="hidden" name="workflowToken" th:value="${workflowToken}"/>
+  <input type="hidden" name="tmKeiyakujikanId" th:value="${form.tmKeiyakujikanId}" />
+</form>
+
+<template id="tpl-hoshu"><option value=""></option><option th:each="option : ${form.hoshuOptions}" th:value="${option.key}" th:text="${option.value}"></option></template>
+<template id="tpl-methods"><option value=""></option><option th:each="option : ${methods}" th:value="${option.key}" th:text="${option.value}"></option></template>
+<template id="tpl-services"><option value=""></option><option th:each="option : ${services}" th:value="${option.key}" th:text="${option.value}"></option></template>
+<template id="tpl-days"><option value=""></option><option th:each="option : ${days}" th:value="${option.key}" th:text="${option.value}"></option></template>
+
+<script th:inline="none">
+document.addEventListener('DOMContentLoaded', function () {
+  const estimateForm = document.getElementById('estimateForm');
+  let confirming = false, approvedForm = null;
+  async function confirmSubmit(form, button, message, cancel = () => {}) {
+    if (confirming) { cancel(); return; }
+    confirming = true;
+    try {
+      if (await McmNotifications.confirm(message)) {
+        approvedForm = form;
+        if (button) form.requestSubmit(button); else form.requestSubmit();
+      } else cancel();
+    } finally { approvedForm = null; confirming = false; }
+  }
+  /* [不一致修正] 元VB: Mcm1004uScreen.UpdateButton_Click()
+   *   ① 変更チェック（変更なし → FWM_0010E「値が変更されていません。」）② 期間チェック
+   *   ③ DisplaySaveConfirm()（MSG_0007「登録を実施します。よろしいですか？」）の順に処理する。
+   *   ①②はサーバー側（/mcm1004u/precheck）で先に行い、エラーが無い場合のみ確認ダイアログを表示する。 */
+  async function precheckAndConfirm(form, button) {
+    if (confirming) return;
+    confirming = true;
+    let result;
+    try {
+      // FormData生成時に formdata イベントが発火し、金額欄は「¥」「,」を外した値になる
+      const response = await fetch(form.dataset.precheckUrl, {method: 'POST', body: new FormData(form, button), credentials: 'same-origin'});
+      result = await response.json();
+    } catch (e) {
+      result = {ok: false, error: '処理を完了できませんでした。入力内容を確認してください。'};
+    } finally {
+      confirming = false;
+    }
+    if (!result.ok) {
+      McmNotifications.error(result.error);
+      return;
+    }
+    confirmSubmit(form, button, '登録を実施します。よろしいですか？');
+  }
+  document.querySelectorAll('form').forEach(form => form.addEventListener('submit', event => {
+    if (approvedForm === form) return;
+    if (confirming) { event.preventDefault(); return; }
+    const save = event.submitter?.id === 'saveButton';
+    if (save) {
+      event.preventDefault();
+      precheckAndConfirm(form, event.submitter);
+    }
+  }));
+  /* [不具合修正] 「照会」のMCM1007Uタブを、送信前にスクリプトで開いておく（window.open）。
+   *   フォームの formtarget だけで開いたタブは「スクリプトが開いたウィンドウ」ではないため、
+   *   MCM1007Uで再照会等によりタブ内の履歴が増えるとブラウザが window.close() を拒否し、
+   *   「閉じる」でタブが閉じなかった。先に同名のウィンドウを開くことで、常に閉じられるようにする。
+   *   既に開いている場合は同じタブを再利用する（送信先は従来どおり formtarget のタブ）。 */
+  estimateForm.addEventListener('click', event => {
+    const button = event.target.closest ? event.target.closest('.inquiry-link') : null;
+    if (button && !button.disabled) window.open('', button.getAttribute('formtarget'));
+  });
+  document.getElementById('lockReleaseButton')?.addEventListener('click', () =>
+    confirmSubmit(document.getElementById('lockReleaseForm'), null, '未保存の入力を破棄して最新情報を読み込み、編集制限を解除しますか？'));
+  const tabs = [...document.querySelectorAll('.mcm1004u-screen .nav-link')];
+  function activate(button) {
+    document.getElementById('selectedIndex').value = tabs.indexOf(button);
+    tabs.forEach(tab => { const selected = tab === button; tab.classList.toggle('active', selected); tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; });
+    document.querySelectorAll('.mcm1004u-screen .tab-pane').forEach(pane => { const selected = '#' + pane.id === button.getAttribute('data-bs-target'); pane.classList.toggle('active', selected); pane.hidden = !selected; });
+  }
+  tabs.forEach((tab, index) => { tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', tab.getAttribute('data-bs-target').slice(1)); tab.addEventListener('click', () => activate(tab)); tab.addEventListener('keydown', event => { if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return; event.preventDefault(); const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; activate(next); next.focus(); }); });
+  const selected = document.getElementById('selectedIndex');
+  /* [不一致修正] 元VB: Mcm1004uScreen は AcceptButton（Enterで動作するボタン）を設定していないため、
+   *   テキストボックスでEnterキーを押しても何も起きない（チェックはフォーカス移動時のLeaveで行う）。
+   *   Web版はブラウザ標準の暗黙送信により、フォーム内の先頭の送信ボタン（期間調整用の隠しボタン /mcm1004u/dates）
+   *   が実行されて「画面の情報が更新されています。」となっていた（日付欄以外は登録ボタンを実行していた）。
+   *   VB版に合わせ、入力欄でのEnterキーによる送信を行わない。 */
+  document.getElementById('estimateForm').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input:not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio])')){event.preventDefault();}});
+  tabs.forEach((tab,index) => tab.addEventListener('click', () => { selected.value = index; }));
+  if (tabs.length) activate(tabs[Math.min(Number(selected.value) || 0,tabs.length-1)]);
+
+  /* 単価・点検情報グリッドの行選択（▶列）・セル選択・セル編集のキー操作・並び替え・列幅／行高の調整・列固定は
+   *   static/js/mcm1004u.js で行う（共通仕様5.2章 種別B／5.7章／5.8章／9.1章。MCM0014U・MCM0019U準拠）。
+   *   旧 setupRowCellSelection（行選択列クリックでの行選択・セル強調）は同ファイルの setupGridEdit に置き換えた。 */
+  // Fixed-point arithmetic avoids rounding drift in displayed decimal prices.
+  const scale=1000000n;
+  function decimal(value){
+    // 「¥」付き・カンマ区切りの表示値も計算できるよう、記号を外してから解析する
+    const m=(raw(value)||'0').match(/^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i);
+    if(!m||!(m[2]||m[3]))throw Error('number');
+    const fraction=m[3]||'', exponent=Number(m[4]||0), places=6+exponent-fraction.length;
+    if(!Number.isSafeInteger(exponent)||Math.abs(places)>100)throw Error('number');
+    let v=BigInt((m[2]+fraction)||'0');
+    if(places>=0)v*=10n**BigInt(places);
+    else {const divisor=10n**BigInt(-places);if(v%divisor!==0n)throw Error('number');v/=divisor;}
+    return m[1]==='-'?-v:v;
+  }
+  // [不一致修正] VB版（DataGridView/Binding の Format="C0"）準拠：金額は「¥」付きのカンマ区切りで表示する（負数は「-¥」）
+  function show(v){const sign=v<0n?'-':'';if(v<0n)v=-v;const a=(v/(scale*scale)).toString(),b=(v%(scale*scale)).toString().padStart(12,'0').replace(/0+$/,'');return sign+'¥'+a.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(b?'.'+b:'');}
+  /* [不一致修正] 金額欄（標準価格・仕切価格・出精値引き）は表示時「¥1,234」、入力中・計算・送信時は「1234」で扱う（MCM2003U準拠）。 */
+  function raw(text){return String(text??'').replace(/[¥￥,\s]/g,'');}
+  function money(text){
+    const value=raw(text);
+    if(!/^-?\d+(\.\d+)?$/.test(value))return String(text??''); // 空欄・不正値は加工しない（登録時のサーバーチェックに委ねる）
+    const negative=value.startsWith('-'),parts=value.replace(/^-/,'').split('.');
+    const integer=parts[0].replace(/^0+(?=\d)/,''),fraction=(parts[1]||'').replace(/0+$/,'');
+    return (negative?'-¥':'¥')+integer.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction?'.'+fraction:'');
+  }
+  /* [不一致修正] VB版準拠：日付欄はテキスト入力（yyyy/MM/dd）。8桁の数字（例: 20261015）で入力した場合は
+   *   フォーカスを外した時点で yyyy/MM/dd に整形する。書式・必須・期間のチェックはフォーカス移動時（VB: Leave）に行う。 */
+  const formatDate=value=>{const v=value.trim();const m=/^(\d{4})(\d{2})(\d{2})$/.exec(v)||/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v)||/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(v);return m?m[1]+'/'+m[2].padStart(2,'0')+'/'+m[3].padStart(2,'0'):v;};
+  const toDate=value=>{const m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(value||'');return m&&isValidDate(value)?new Date(+m[1],+m[2]-1,+m[3]):null;};
+  const isValidDate=value=>{const m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(value);if(!m)return false;const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3];};
+  document.querySelectorAll('.mcm1004u-screen input.date-input').forEach(input=>{
+    input.value=formatDate(input.value); // 初期表示も yyyy/MM/dd に揃える
+    // 期間調整等の change 処理より先に登録しているため、後続の処理は整形済みの値を参照する
+    input.addEventListener('change',()=>{if(!input.readOnly)input.value=formatDate(input.value);});
+  });
+  // 回答日：VB版 KAITO_DTTextBox は日付変換して保持するため、書式不正のまま残さない（元の値に戻してエラー表示）
+  document.querySelectorAll('.mcm1004u-screen .quote-row input.date-input').forEach(input=>{
+    let enter=input.value;
+    input.addEventListener('focus',()=>{enter=input.value;});
+    input.addEventListener('change',()=>{
+      if(input.readOnly||input.value===enter||input.value===''||isValidDate(input.value))return;
+      input.value=enter;McmNotifications.error('回答日の書式を指定して下さい。(YYYY/MM/DD)');
+    });
+  });
+  const yenInputs=[...document.querySelectorAll('.mcm1004u-screen input.yen-input')];
+  for(let i=0;i<yenInputs.length;i++){
+    yenInputs[i].value=money(yenInputs[i].value);
+  }
+  document.querySelectorAll('.mcm1004u-screen .price-ro, .mcm1004u-screen .col-hyojunkei, .mcm1004u-screen .col-sikirikei').forEach(el=>{el.textContent=money(el.textContent.trim());});
+
+  function markYenError(input){
+    const v=raw(input.value);
+    input.classList.toggle('field-error',v!==''&&!/^-?\d+(\.\d+)?$/.test(v));
+  }
+  function recalcPaneTotals(pane){
+    if(!pane)return;
+    try{
+      let h=0n,s=0n;
+      pane.querySelectorAll('.tanka-table tbody tr').forEach(row=>{
+        const qty=decimal(row.querySelector('.col-suryo').textContent.trim());
+        const hp=decimal(row.querySelector('[name$=".hyojunKin"]').value)*qty;
+        const sp=decimal(row.querySelector('[name$=".sikiriKin"]').value)*qty;
+        row.querySelector('.col-hyojunkei').textContent=show(hp);
+        row.querySelector('.col-sikirikei').textContent=show(sp);
+        h+=hp;s+=sp;
+      });
+      pane.querySelector('.standard-summary .price-ro').textContent=show(h);
+      const totals=pane.querySelectorAll('.price-summary .price-ro');
+      totals[0].textContent=show(s);
+      totals[1].textContent=show(s-decimal(pane.querySelector('[name$=".syusseinebikiKin"]').value)*scale);
+    }catch(e){ /* Server validation explains invalid input on submit. */ }
+  }
+  window.__mcm1004uStripYen=function(input){
+    if(input&&!input.readOnly&&!input.disabled&&input.dataset.mcmArmed!=='1'){
+      input.value=raw(input.value);
+    }
+  };
+  estimateForm.addEventListener('focusin',event=>{
+    const input=event.target;
+    if(!input||!input.classList||!input.classList.contains('yen-input'))return;
+    if(!input.readOnly&&!input.disabled&&input.dataset.mcmArmed!=='1')input.value=raw(input.value);
+  });
+  estimateForm.addEventListener('focusout',event=>{
+    const input=event.target;
+    if(!input||!input.classList||!input.classList.contains('yen-input'))return;
+    input.value=money(input.value);
+    markYenError(input);
+  });
+  estimateForm.addEventListener('input',event=>{
+    const input=event.target;
+    if(!input||!input.classList||!input.classList.contains('yen-input'))return;
+    markYenError(input);
+    recalcPaneTotals(input.closest('.tab-pane'));
+  });
+  estimateForm.addEventListener('change',event=>{
+    const input=event.target;
+    if(!input||!input.classList||!input.classList.contains('yen-input'))return;
+    markYenError(input);
+  });
+  // 送信値は「¥」「,」を外した数値にする（requestSubmit／form.submit()のいずれでも発火する formdata で置き換える）
+  estimateForm.addEventListener('formdata',event=>{yenInputs.forEach(input=>{if(input.name&&!input.disabled)event.formData.set(input.name,raw(input.value));});});
+  document.querySelectorAll('.tab-pane').forEach((pane,index) => {
+    pane.querySelectorAll('.period-row input.date-input').forEach((input,pos)=>{
+      const old=input.value;
+      // [不具合460対応] 次タブが存在するタブの終了日（VB: SyuryoDtHenkoLeave の必須チェック対象）
+      const requiredEnd=pos===1&&index<tabs.length-1;
+      // VB版 Mcm1004uTabControl：Enter 時の値を保持し、Leave 時に変更されていればチェックする
+      let enter=input.value;
+      input.addEventListener('focus',()=>{enter=input.value;});
+      input.addEventListener('change',()=>{
+        if(input.value===enter)return;
+        const revert=message=>{input.value=enter;McmNotifications.error(message);};
+        // テキスト入力のため日付として不正な値は元に戻してエラー表示する
+        //   （VB版はDateValueで日付変換するため、書式不正のまま後続処理には進まない）
+        if(input.value!==''&&!isValidDate(input.value)){revert(pos===0?'開始日付の書式を指定して下さい。(YYYY/MM/DD)':'終了日付の書式を指定して下さい。(YYYY/MM/DD)');return;}
+        // VB版 KAISI_DTTextBox_Leave：開始日の必須チェック（FWM_0001）
+        if(pos===0&&input.value===''){revert('未入力の必須項目があります。（期間の開始日）');return;}
+        // [不具合460対応] 空欄化は確認・後続タブ更新に進めない。
+        // VB版は Leave 時に必須チェック(MSG_0116E)を行うため、判定は blur 側で行う。
+        if(requiredEnd&&input.value==='')return;
+        // VB版 KAISI_DTTextBox_Leave／SYURYO_DTTextBox_Leave：期間大小（MSG_0027）、1年以内（MSG_0123）チェック
+        //   If IsCheckRelation(終了日, 開始日) → 終了日 <= 開始日 はエラー
+        //   If Not IsCheckRelation(終了日, 開始日.AddYears(1).AddDays(-1)) → 1年を超える期間はエラー
+        const dates=pane.querySelectorAll('.period-row input.date-input');
+        const kaisi=toDate(dates[0].value),syuryo=toDate(dates[1].value);
+        if(kaisi&&syuryo){
+          if(syuryo<=kaisi){revert('開始日は終了日よりも前の日付で入力して下さい。');return;}
+          const limit=new Date(kaisi.getFullYear()+1,kaisi.getMonth(),kaisi.getDate()-1);
+          if(syuryo>limit){revert('期間は1年以内で設定してください。');return;}
+        }
+        if(input.value===old)return;
+        const adjacent=pos===0?index>0:index<tabs.length-1;if(!adjacent)return;selected.value=index;document.getElementById('dateField').value=pos===0?'start':'end';confirmSubmit(estimateForm,document.getElementById('datesSubmit'),'前後の期間も調整します。よろしいですか？',()=>{input.value=old;});
+      });
+      // [不具合460対応] VB版 Mcm1004uScreen.SyuryoDtHenkoLeave 準拠：
+      // 終了日を空欄にしてフォーカスを外したら、元の値に戻して MSG_0116E を表示する（サーバー送信なし）。
+      // 元々空欄の場合（未変更）は対象外とし、登録時の必須チェック（1004-16）に委ねる。
+      if(requiredEnd)input.addEventListener('blur',()=>{
+        if(input.value!==''||old==='')return;
+        input.value=old;
+        McmNotifications.error(tabs[index].textContent.trim()+'タブの終了日は必須項目です。');
+      });
+    });
+  });
+});
+</script>
+
+</div></main></body></html>

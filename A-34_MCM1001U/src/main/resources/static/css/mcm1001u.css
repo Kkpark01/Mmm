@@ -1,0 +1,247 @@
+/*
+ * 【変換元】Mcm1001uScreen.Designer.vb
+ *   MCM1001U（見積依頼作成検索）スタイルシート
+ *   【デザイン】Web版他画面（MCM1003U/MCM2001U等）準拠：紫帯ヘッダー + data-grid スタイル
+ */
+
+.mcm1001u-screen {
+    background-color: #f4f6f7;
+    min-height: 100vh;
+    /* [MCM1003U準拠] 画面外周パディング：ヘッダーを画面端から8px内側に配置する */
+    padding: 8px;
+    box-sizing: border-box;
+    font-family: "Yu Gothic UI", "Meiryo UI", Meiryo, sans-serif;
+    font-size: 12px;
+    color: #202124;
+}
+
+/* ===== ヘッダー（MCM1003U 準拠：紫帯） ===== */
+.header, .btn-close { -webkit-user-select: none; user-select: none; }
+/* 画面見出し帯（共通仕様1.1章／MCM0019U準拠）：縦幅30px */
+.header {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 30px; min-height: 0; padding: 0 10px;
+    background: #453f78; color: #fff; box-sizing: border-box;
+}
+/* 画面名を帯の中央に置く：左右の領域を同じ幅にし、右側の表示項目が増えても画面名が寄らないようにする */
+.header .header-left, .header .header-right { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+.header .header-right { justify-content: flex-end; }
+.header .header-center { flex: 0 0 auto; text-align: center; }
+.header .header-center h1 {
+    margin: 0; color: #fff; font-size: 15px; line-height: 22.5px;
+    letter-spacing: 2px; font-weight: bold;
+}
+/* 機密区分表示（赤文字）・ログインユーザー表示（MCM0001U準拠） */
+.header .confidential-mark { font-size: 13px; color: #FF0000; margin-right: 20px; white-space: nowrap; }
+.header .login-user { font-size: 13px; margin-right: 12px; white-space: nowrap; }
+.btn-close {
+    box-sizing: border-box;
+    display: inline-block; padding: 2px 12px; font-size: 12px;
+    font-family: initial; color: #000; text-decoration: none;
+    background-color: #fff; border: 1px solid #adadad;
+    border-radius: 2px; box-shadow: inset 0 1px 0 #fff;
+    cursor: pointer; line-height: 1.6;
+}
+.btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+.btn-close:active { background-color: #cccccc; border-color: #adadad; }
+/* 見出し帯内のボタン（戻る・閉じる）：ウィンドウ幅を狭めても文字が折り返さないようにする（共通仕様1.1章） */
+.header .btn-close {
+    padding: 0 18px; line-height: 20px; font-size: 12px; white-space: nowrap; flex: 0 0 auto;
+    background-color: #fff; color: #000; border-color: #adadad;
+}
+.header .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+.header .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+
+.main-content { padding: 4px 8px; }
+
+.search-area {
+    padding: 1px 10px; border-bottom: 1px solid #ccc; background: #fafafa;
+    margin-bottom: 6px;
+}
+.search-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;   /* ★2列：ラベル群＋右に伸びる列 */
+    gap: 1px 40px;
+    align-items: center;
+}
+.search-cell { display: flex; align-items: center; gap: 6px; }
+.search-cell label {
+    width: 150px; min-width: 150px; flex-shrink: 0;
+    font-size: 12px; white-space: nowrap; color: #333;
+}
+/* 右カラム（サポートID・プラント名）のラベルだけ幅を詰める */
+.search-cell:nth-child(even) label {
+    width: 70px; min-width: 70px;
+}
+.search-cell input[type="text"] {
+    height: 22px; border: 1px solid #aaa; padding: 0 4px; font-size: 12px;
+    border-radius: 2px; background: #fff;
+}
+/* 検索ボタンのセル：全幅に広げて中のボタンを右端へ */
+.search-cell-button .btn-primary {
+  height: 24px;        /* 入力欄と同じ高さにする */
+  padding: 0 12px;     /* 上下paddingを消して背を低く */
+  line-height: 24px;
+  min-width: 80px;
+  box-sizing: border-box;
+  margin-left: auto;
+}
+.input-cd { width: 110px; }
+.input-support { width: 65px; }
+.input-wide { width: 360px; }
+.btn-primary {
+    padding: 3px 16px; font-size: 12px;
+    background: #ffffff; color: #000000; border: 1px solid #747474; border-radius: 2px;
+    cursor: pointer;
+}
+.btn-primary:hover { background: #5a5499; }
+.btn {
+    height: 24px; padding: 0 12px; font-size: 12px; cursor: pointer;
+    border: 1px solid #aaa; border-radius: 3px; background: #fff;
+    text-decoration: none; color: #333; display: inline-flex; align-items: center;
+}
+.btn:hover { background: #e5f1fb; border-color: #0078d7; }
+.btn:active { background-color: #cce4f7; border-color: #005499; }
+/* 検索ボタン：共通仕様6.3の標準配色（白系ボタン）。右寄せ（margin-left:auto）は上の指定のまま */
+#searchBtn {
+    /* 他画面の検索ボタン（MCM1003U・MCM2004U）と同じ構成：inline-flex・フォント継承・高さは内容＋padding（共通化適用手順 A5） */
+    display: inline-flex; align-items: center; justify-content: center; font-family: inherit; box-sizing: border-box;
+    height: auto; line-height: 1.3; padding: 2px 16px; font-size: 12px; min-width: 70px;
+    background-color: #fff; color: #000; border: 1px solid #aaa; border-radius: 2px;
+}
+#searchBtn:hover:not(:disabled) { background-color: #e5f1fb; border-color: #0078d7; }
+#searchBtn:active:not(:disabled) { background-color: #cce4f7; border-color: #005499; }
+#searchBtn:disabled {
+    background-color: #f2f2f2; color: #b0b0b0; border-color: #dcdcdc; cursor: default; opacity: 1;
+}
+
+/* ===== セクションラベル ===== */
+.section-title {
+    font-size: 12px; font-weight: bold; color: #000;
+    padding: 2px 8px; margin: 0 0 2px;
+    display: inline-block;
+}
+
+/* ===== グリッド（VB版 DataGridView 準拠：全マス格子線 + 濃いグレー外枠） ===== */
+/* グリッド空き領域は共通仕様（--color-grid-empty-bg）のグレー */
+.grid-container { margin: 0 0 8px; overflow: auto; border: 1px solid #808080; background: var(--color-grid-empty-bg, #ababab); }
+.grid-nonyusaki { height: 370px; }
+/* 共通-32：狭い画面でも枠が画面右端からはみ出さないよう max-width:100% を指定する（はみ出す分は枠内の横スクロールにする） */
+.grid-plant { height: 320px;width: 1200px; max-width: 100%; box-sizing: border-box; }
+/* キー移動のスクロールで、移動先の行が固定の見出し行（16px＋罫線）の下に隠れないようにする。明細行のフォーカス枠は出さない（VB版にない） */
+.grid-container { scroll-padding-top: 18px; }
+.data-grid tbody tr:focus, .data-grid tbody tr:focus-visible { outline: none; }
+/* ▶列（行番号）は読み取り専用セルの色にせず、従来どおり白 */
+.data-grid tbody td.col-select { background-color: #fff; }
+/* 列幅は colgroup の値を JS（setupColumnResize）で table に設定する。罫線はセルの右・下のみ（左端の列だけ左も）にするため separate にする */
+.data-grid { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; table-layout: fixed; background: #fff; }
+.data-grid th, .data-grid td { box-sizing: border-box; }
+.data-grid thead th {
+    position: sticky; top: 0; z-index: 5;
+    background-color: #eef2f5; color: #000; /* グリッド見出しの背景は #eef2f5（新MCM用_共通.md 5.7章・他画面と同じ） */
+    border: 1px solid #999; border-top: 0; border-left: 0;
+    /* 見出し行の縦幅（共通仕様5.10） */
+    padding: 0 4px; height: 16px; line-height: 18px;
+    text-align: left; font-weight: normal; font-size: 12px; white-space: nowrap;
+    /* 見出し名が列幅に収まらない時は末尾を「…」で省略表示する */
+    overflow: hidden; text-overflow: ellipsis;
+    -webkit-user-select: none; user-select: none;
+}
+.data-grid tbody td {
+    border: 1px solid #ccc; border-top: 0; border-left: 0;
+    /* 明細セルの縦幅21px（内容20px＋下罫線1px、共通仕様5.10）。空き領域のグレーが透けないよう既定は白 */
+    height: 21px; line-height: 20px; padding: 0 6px; font-size: 12px; vertical-align: middle;
+    /* VB版 NONYUSAKIDataGridView／PLANTDataGridView は ReadOnly=True。読み取り専用セルは背景#e7e7e7・文字色#444（共通仕様5.9／共通-37）。▶列は白 */
+    background-color: var(--color-readonly-bg, #e7e7e7);
+    color: var(--color-readonly-text, #444);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.data-grid thead th:first-child { border-left: 1px solid #999; }
+.data-grid tbody td:first-child { border-left: 1px solid #ccc; }
+/* 仮想スクロール用スペーサー行 */
+.mcm1001u-screen .data-grid tbody tr.vs-spacer,
+.mcm1001u-screen .data-grid tbody tr.vs-spacer > td.vs-spacer-cell {
+    height: auto; padding: 0 !important; border: 0 !important;
+    background: transparent !important; pointer-events: none;
+    position: static !important; line-height: 0; font-size: 0;
+}
+/* ===== 行選択／セル選択（MCM1002U1準拠／共通仕様5.9の色定義）
+     ・左端▶マーカー列クリック → 行全体を選択行の色で表示
+     ・データセルクリック       → そのセルのみ選択セルの色＋枠線で表示 ===== */
+.data-grid tbody tr.row-selected td { background-color: var(--color-grid-selected, #ababab) !important; }
+.data-grid tbody td.cell-active {
+    background-color: var(--color-grid-selected-cell, #ababab) !important;
+    outline: 2px solid var(--color-grid-selected-border, #ababab); outline-offset: -2px;
+}
+.clickable-row { cursor: pointer; }
+
+/* ===== 列幅リサイズ（共通仕様5.8章／MCM0019U準拠） ===== */
+.data-grid th .col-resizer {
+    position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+    cursor: col-resize; user-select: none; z-index: 6;
+}
+.data-grid th .col-resizer:hover { background: rgba(69, 63, 120, .25); }
+body.col-resizing { cursor: col-resize !important; }
+body.col-resizing * { user-select: none !important; }
+
+/* ===== 列見出しクリックによる並び替え（共通仕様9.1章：昇順▲／降順▼）
+   ▲▼は見出しの右端（列幅調整のつまみの左）に黒文字で表示し、並び替え中の列だけ右余白を取る ===== */
+.data-grid thead th.sortable { cursor:default; }
+.data-grid thead th.sortable.sorted { padding-right: 16px; }
+.data-grid thead th .sort-indicator {
+    position: absolute; top: 0; right: 6px; width: 10px;
+    line-height: 18px; text-align: center;
+    font-size: 9px; color: #000; pointer-events: none;
+}
+
+/* ===== 横スクロール時の列固定（共通仕様5.7章）：各グリッドの先頭3列（▶＋キー・名称列）
+   left 値は列幅変更に追従させるため JS（updateFrozen）で設定する。列の数え方は :nth-of-type ===== */
+#nonyusakiGrid tbody tr > td:not(.vs-spacer-cell):nth-of-type(-n+1),
+#plantGrid tbody tr > td:nth-of-type(-n+1) { position: -webkit-sticky; position: sticky; z-index: 3; }
+#nonyusakiGrid thead th:nth-of-type(-n+1),
+#plantGrid thead th:nth-of-type(-n+1) { z-index: 7; }
+
+/* ===== 明細行の高さのユーザー手動調整（共通仕様5.8.2章）：▶列セルの下端の掴みしろ（JSで付与） ===== */
+.data-grid tbody td.col-select .row-resizer {
+    position: absolute; left: 0; bottom: 0; width: 100%; height: 4px;
+    cursor: row-resize; user-select: none; z-index: 6;
+}
+.data-grid tbody td.col-select .row-resizer:hover { background: rgba(69, 63, 120, .25); }
+body.row-resizing, body.row-resizing * { cursor: row-resize !important; user-select: none; }
+.data-grid tbody tr.row-resized > td {
+    height: var(--row-h); line-height: min(20px, calc(var(--row-h) - 1px)); vertical-align: middle;
+}
+.data-grid tbody tr.row-resized > td .row-select-label,
+.data-grid tbody tr.row-resized > td .row-marker {
+    height: min(20px, calc(var(--row-h) - 1px)); min-height: 0; line-height: min(20px, calc(var(--row-h) - 1px));
+}
+
+/* 選択行マーカー列（MCM1002U1準拠：非選択時=行番号、選択時=▶インジケータ）。列幅は colgroup で指定 */
+.data-grid th.col-select, .data-grid td.col-select { text-align: center; padding: 0; }
+.data-grid td.col-select { -webkit-user-select: none; user-select: none; }
+.row-select-label {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 20px; min-height: 0; cursor: pointer;
+}
+.row-select-radio { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.row-marker {
+    position: relative; display: inline-block; width: 100%; height: 100%;
+    text-align: right; padding-right: 8px; box-sizing: border-box; line-height: 20px;
+}
+.row-marker .row-no { color: #333; font-size: 11px; }
+/* [MCM1002U1準拠] 選択時も行番号は消さず、▶マーカーを左側に重ねて表示する */
+.row-select-radio:checked + .row-marker::before {
+    content: "▶"; color: #000; position: absolute; left: 4px; top: 0; bottom: 0;
+    display: flex; align-items: center; font-size: 10px;
+}
+
+.text-right { text-align: right; }
+
+.no-data { text-align: center; color: #999; padding: 12px !important; }
+
+.grid-link { color: #0066cc; text-decoration: underline; cursor: pointer; }
+.grid-link:visited { color: #551a8b; }
+.grid-link:hover { color: #003399; }
+
+/* [グリッド見出しの書体] 見出し（th）のみブラウザ既定の書体（MCM0016Uと同じ）。文字サイズ・太さは変えない */
+th { font-family: initial; }
