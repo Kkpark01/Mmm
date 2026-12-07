@@ -12,8 +12,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 【変換元】Mcm2001uScreen.vb
@@ -29,6 +31,11 @@ import java.util.Map;
 public class Mcm2001uService {
 
     private static final Logger log = LoggerFactory.getLogger(Mcm2001uService.class);
+
+    private static final int INITIAL_PRELOAD_CUSTOMERS = 25;
+    private static final int SMALL_RESULT_EAGER_LIMIT = 30;
+    private static final int MAX_PREFETCH_CUSTOMERS = 30;
+    private static final int MAX_PREFETCH_PLANTS = 60;
 
     private final Mcm2001uJdbcRepository jdbcRepository;
 
@@ -83,11 +90,33 @@ public class Mcm2001uService {
                     ? Collections.emptyList()
                     : Collections.unmodifiableList(new ArrayList<>(rows));
             plantsByNonyusaki.put(idKey(nonyusakiId), entry);
+            rebuildPlantList();
+        }
+
+        public synchronized void putPlantsBatch(Map<BigDecimal, List<Map<String, Object>>> batch) {
+            if (batch == null || batch.isEmpty()) {
+                return;
+            }
+            for (Map.Entry<BigDecimal, List<Map<String, Object>>> e : batch.entrySet()) {
+                if (e.getKey() == null) continue;
+                List<Map<String, Object>> entry = e.getValue() == null
+                        ? Collections.emptyList()
+                        : Collections.unmodifiableList(new ArrayList<>(e.getValue()));
+                plantsByNonyusaki.put(idKey(e.getKey()), entry);
+            }
+            rebuildPlantList();
+        }
+
+        private void rebuildPlantList() {
             List<Map<String, Object>> flat = new ArrayList<>();
             for (List<Map<String, Object>> list : plantsByNonyusaki.values()) {
                 flat.addAll(list);
             }
             this.plantList = Collections.unmodifiableList(flat);
+        }
+
+        public synchronized Map<String, List<Map<String, Object>>> snapshotPlantsByNonyusaki() {
+            return new LinkedHashMap<>(plantsByNonyusaki);
         }
 
         public synchronized List<Mcm2001uRowDto> getCachedMitsumori(BigDecimal plantId) {
@@ -99,11 +128,33 @@ public class Mcm2001uService {
                     ? Collections.emptyList()
                     : Collections.unmodifiableList(new ArrayList<>(rows));
             mitsumoriByPlant.put(idKey(plantId), entry);
+            rebuildMitsumoriList();
+        }
+
+        public synchronized void putMitsumoriBatch(Map<BigDecimal, List<Mcm2001uRowDto>> batch) {
+            if (batch == null || batch.isEmpty()) {
+                return;
+            }
+            for (Map.Entry<BigDecimal, List<Mcm2001uRowDto>> e : batch.entrySet()) {
+                if (e.getKey() == null) continue;
+                List<Mcm2001uRowDto> entry = e.getValue() == null
+                        ? Collections.emptyList()
+                        : Collections.unmodifiableList(new ArrayList<>(e.getValue()));
+                mitsumoriByPlant.put(idKey(e.getKey()), entry);
+            }
+            rebuildMitsumoriList();
+        }
+
+        private void rebuildMitsumoriList() {
             List<Mcm2001uRowDto> flat = new ArrayList<>();
             for (List<Mcm2001uRowDto> list : mitsumoriByPlant.values()) {
                 flat.addAll(list);
             }
             this.mitsumoriList = Collections.unmodifiableList(flat);
+        }
+
+        public synchronized Map<String, List<Mcm2001uRowDto>> snapshotMitsumoriByPlant() {
+            return new LinkedHashMap<>(mitsumoriByPlant);
         }
 
         public List<String> getErrors() { return errors; }
@@ -222,19 +273,30 @@ public class Mcm2001uService {
         result.setNonyusakiList(nonyusakiList);
         result.setLazyLoad(true);
 
-        // 初期表示対象（先頭納入先・その先頭プラント）の子・孫グリッド分のみ取得してキャッシュする
-        List<Map<String, Object>> initialPlants = Collections.emptyList();
+        // 初期表示＋可視範囲（少数時は全件）を2本のバッチクエリで先読みし、クリック待ちを抑える
+        int preloadLimit = (nonyusakiList.size() <= SMALL_RESULT_EAGER_LIMIT)
+                ? nonyusakiList.size()
+                : INITIAL_PRELOAD_CUSTOMERS;
+        List<BigDecimal> preloadIds = new ArrayList<>(preloadLimit);
+        for (int i = 0; i < preloadLimit; i++) {
+            BigDecimal nId = decimalId(nonyusakiList.get(i).get("NONYUSAKI_ID"));
+            if (nId != null) {
+                preloadIds.add(nId);
+            }
+        }
+        prefetchBatch(result, form, preloadIds);
+
+        BigDecimal firstNonyusakiId = preloadIds.isEmpty() ? null : preloadIds.get(0);
+        List<Map<String, Object>> initialPlants = firstNonyusakiId != null
+                ? result.getCachedPlants(firstNonyusakiId)
+                : Collections.emptyList();
+        if (initialPlants == null) initialPlants = Collections.emptyList();
         List<Mcm2001uRowDto> initialMitsumori = Collections.emptyList();
-        BigDecimal firstNonyusakiId = decimalId(nonyusakiList.get(0).get("NONYUSAKI_ID"));
-        if (firstNonyusakiId != null) {
-            initialPlants = jdbcRepository.searchPlant(form, firstNonyusakiId);
-            result.putPlants(firstNonyusakiId, initialPlants);
-            if (!initialPlants.isEmpty()) {
-                BigDecimal firstPlantId = decimalId(initialPlants.get(0).get("PLANT_ID"));
-                if (firstPlantId != null) {
-                    initialMitsumori = jdbcRepository.searchMitsumori(form, firstPlantId);
-                    result.putMitsumori(firstPlantId, initialMitsumori);
-                }
+        if (!initialPlants.isEmpty()) {
+            BigDecimal firstPlantId = decimalId(initialPlants.get(0).get("PLANT_ID"));
+            if (firstPlantId != null) {
+                List<Mcm2001uRowDto> cachedM = result.getCachedMitsumori(firstPlantId);
+                if (cachedM != null) initialMitsumori = cachedM;
             }
         }
 
@@ -245,10 +307,140 @@ public class Mcm2001uService {
          *   → サーバ側のリレーション設定は不要
          */
 
-        log.info("MCM2001U 検索完了: 納入先={}件, 初期プラント={}件, 初期見積={}件",
-                nonyusakiList.size(), initialPlants.size(), initialMitsumori.size());
+        log.info("MCM2001U 検索完了: 納入先={}件, 先読み納入先={}件, 初期プラント={}件, 初期見積={}件",
+                nonyusakiList.size(), preloadIds.size(), initialPlants.size(), initialMitsumori.size());
 
         return result;
+    }
+
+    /**
+     * 指定納入先ID群のプラントおよび配下プラントの見積を一括先読みしてキャッシュする
+     */
+    public void prefetchBatch(SearchResult searchResult, Mcm2001uForm form, List<BigDecimal> nonyusakiIds) {
+        if (searchResult == null || !searchResult.isLazyLoad() || nonyusakiIds == null || nonyusakiIds.isEmpty()) {
+            return;
+        }
+        List<BigDecimal> missingNonyusakiIds = new ArrayList<>();
+        List<BigDecimal> requestedNonyusakiIds = new ArrayList<>();
+        Set<String> seenN = new LinkedHashSet<>();
+        for (BigDecimal nId : nonyusakiIds) {
+            if (nId == null) continue;
+            String key = SearchResult.idKey(nId);
+            if (!seenN.add(key)) continue;
+            if (requestedNonyusakiIds.size() >= MAX_PREFETCH_CUSTOMERS) break;
+            requestedNonyusakiIds.add(nId);
+            if (searchResult.getCachedPlants(nId) == null) {
+                missingNonyusakiIds.add(nId);
+            }
+        }
+
+        if (!missingNonyusakiIds.isEmpty()) {
+            Map<BigDecimal, List<Map<String, Object>>> plantBatch = new LinkedHashMap<>();
+            Map<String, BigDecimal> keyToId = new LinkedHashMap<>();
+            for (BigDecimal nId : missingNonyusakiIds) {
+                plantBatch.put(nId, new ArrayList<>());
+                keyToId.put(SearchResult.idKey(nId), nId);
+            }
+            List<Map<String, Object>> loadedPlants = jdbcRepository.searchPlantsByNonyusakiIds(form, missingNonyusakiIds);
+            for (Map<String, Object> row : loadedPlants) {
+                BigDecimal nId = decimalId(row.get("NONYUSAKI_ID"));
+                if (nId == null) continue;
+                BigDecimal canonical = keyToId.getOrDefault(SearchResult.idKey(nId), nId);
+                plantBatch.computeIfAbsent(canonical, ignored -> new ArrayList<>()).add(row);
+            }
+            searchResult.putPlantsBatch(plantBatch);
+        }
+
+        // 各納入先の先頭プラントを優先し、続けて残りのプラントの見積を一括先読み
+        List<BigDecimal> prioritizedPlantIds = new ArrayList<>();
+        List<BigDecimal> secondaryPlantIds = new ArrayList<>();
+        Set<String> seenP = new LinkedHashSet<>();
+        for (BigDecimal nId : requestedNonyusakiIds) {
+            List<Map<String, Object>> plants = searchResult.getCachedPlants(nId);
+            if (plants == null || plants.isEmpty()) continue;
+            for (int i = 0; i < plants.size(); i++) {
+                BigDecimal pId = decimalId(plants.get(i).get("PLANT_ID"));
+                if (pId == null) continue;
+                if (!seenP.add(SearchResult.idKey(pId))) continue;
+                if (searchResult.getCachedMitsumori(pId) != null) continue;
+                if (i == 0) prioritizedPlantIds.add(pId);
+                else secondaryPlantIds.add(pId);
+            }
+        }
+        List<BigDecimal> missingPlantIds = new ArrayList<>(Math.min(MAX_PREFETCH_PLANTS,
+                prioritizedPlantIds.size() + secondaryPlantIds.size()));
+        for (BigDecimal pId : prioritizedPlantIds) {
+            if (missingPlantIds.size() >= MAX_PREFETCH_PLANTS) break;
+            missingPlantIds.add(pId);
+        }
+        for (BigDecimal pId : secondaryPlantIds) {
+            if (missingPlantIds.size() >= MAX_PREFETCH_PLANTS) break;
+            missingPlantIds.add(pId);
+        }
+
+        if (!missingPlantIds.isEmpty()) {
+            loadAndCacheMitsumoriBatch(searchResult, form, missingPlantIds);
+        }
+    }
+
+    /**
+     * 指定プラントID群の見積一覧をキャッシュまたは一括SQLで取得する
+     */
+    public Map<String, List<Mcm2001uRowDto>> getOrLoadMitsumoriForPlants(SearchResult searchResult,
+                                                                         Mcm2001uForm form,
+                                                                         List<BigDecimal> plantIds) {
+        Map<String, List<Mcm2001uRowDto>> out = new LinkedHashMap<>();
+        if (searchResult == null || plantIds == null || plantIds.isEmpty()) {
+            return out;
+        }
+        if (!searchResult.isLazyLoad()) {
+            for (BigDecimal pId : plantIds) {
+                if (pId != null) {
+                    out.put(SearchResult.idKey(pId), getOrLoadMitsumori(searchResult, form, pId));
+                }
+            }
+            return out;
+        }
+        List<BigDecimal> missing = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (BigDecimal pId : plantIds) {
+            if (pId == null) continue;
+            String key = SearchResult.idKey(pId);
+            if (!seen.add(key)) continue;
+            List<Mcm2001uRowDto> cached = searchResult.getCachedMitsumori(pId);
+            if (cached != null) {
+                out.put(key, cached);
+            } else {
+                missing.add(pId);
+            }
+        }
+        if (!missing.isEmpty()) {
+            loadAndCacheMitsumoriBatch(searchResult, form, missing);
+            for (BigDecimal pId : missing) {
+                List<Mcm2001uRowDto> cached = searchResult.getCachedMitsumori(pId);
+                out.put(SearchResult.idKey(pId), cached != null ? cached : Collections.emptyList());
+            }
+        }
+        return out;
+    }
+
+    private void loadAndCacheMitsumoriBatch(SearchResult searchResult,
+                                            Mcm2001uForm form,
+                                            List<BigDecimal> missingPlantIds) {
+        Map<BigDecimal, List<Mcm2001uRowDto>> mitsumoriBatch = new LinkedHashMap<>();
+        Map<String, BigDecimal> keyToId = new LinkedHashMap<>();
+        for (BigDecimal pId : missingPlantIds) {
+            mitsumoriBatch.put(pId, new ArrayList<>());
+            keyToId.put(SearchResult.idKey(pId), pId);
+        }
+        List<Mcm2001uRowDto> loaded = jdbcRepository.searchMitsumoriByPlantIds(form, missingPlantIds);
+        for (Mcm2001uRowDto row : loaded) {
+            BigDecimal pId = row.getPlantId();
+            if (pId == null) continue;
+            BigDecimal canonical = keyToId.getOrDefault(SearchResult.idKey(pId), pId);
+            mitsumoriBatch.computeIfAbsent(canonical, ignored -> new ArrayList<>()).add(row);
+        }
+        searchResult.putMitsumoriBatch(mitsumoriBatch);
     }
 
     /**

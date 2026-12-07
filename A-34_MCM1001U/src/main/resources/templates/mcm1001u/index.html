@@ -212,6 +212,8 @@
 window.__MCM1001U_INIT__ = {
     nonyusakiList: /*[[${nonyusakiList}]]*/ [],
     apiPlantsUrl: /*[[@{/mcm1001u/api/plants}]]*/ '/mcm1001u/api/plants',
+    apiPlantsBatchUrl: /*[[@{/mcm1001u/api/plants/batch}]]*/ '/mcm1001u/api/plants/batch',
+    initialPlantsMap: /*[[${initialPlantsMap}]]*/ null,
     mcm1002uUrl: /*[[@{/mcm1002u}]]*/ '/mcm1002u'
 };
 </script>
@@ -295,6 +297,17 @@ document.addEventListener('DOMContentLoaded', function () {
             if (serverFirstId && !plantsCache.has(serverFirstId)) {
                 plantsCache.set(serverFirstId, []);
             }
+        }
+        // サーバーが事前ロードした可視範囲分のキャッシュを取り込む
+        if (init.initialPlantsMap && typeof init.initialPlantsMap === 'object') {
+            Object.keys(init.initialPlantsMap).forEach(k => {
+                const nk = normId(k);
+                if (nk && !plantsCache.has(nk)) {
+                    const list = init.initialPlantsMap[k];
+                    plantsCache.set(nk, Array.isArray(list) ? list : []);
+                }
+            });
+            init.initialPlantsMap = null;
         }
     })();
 
@@ -608,6 +621,7 @@ document.addEventListener('DOMContentLoaded', function () {
             frag.appendChild(createSpacerRow(range.bottomH, 7));
         }
         nonyusakiTbody.replaceChildren(frag);
+        if (typeof scheduleVisiblePrefetch === 'function') scheduleVisiblePrefetch(150);
     }
 
     function scrollCustomerIntoView(idx) {
@@ -931,6 +945,59 @@ document.addEventListener('DOMContentLoaded', function () {
     let customerSeq = 0;
     let plantsAbortCtrl = null;
     let customerFetchTimer = 0;
+    const prefetchInFlight = new Set();
+    let prefetchTimer = 0;
+    let prefetchAbortCtrl = null;
+
+    function scheduleVisiblePrefetch(delayMs) {
+        if (!init.apiPlantsBatchUrl || nonyusakiRows.length === 0) return;
+        if (prefetchTimer) clearTimeout(prefetchTimer);
+        prefetchTimer = setTimeout(runVisiblePrefetch, delayMs || 150);
+    }
+
+    async function runVisiblePrefetch() {
+        prefetchTimer = 0;
+        if (!init.apiPlantsBatchUrl || nonyusakiRows.length === 0) return;
+        const start = Math.max(0, vsStart);
+        const end = Math.min(nonyusakiRows.length, vsEnd > 0 ? vsEnd : Math.min(nonyusakiRows.length, 30));
+        const ids = [];
+        for (let i = start; i < end && ids.length < 35; i++) {
+            const id = nonyusakiRows[i].id;
+            if (id && !plantsCache.has(id) && !prefetchInFlight.has(id)) {
+                ids.push(id);
+            }
+        }
+        if (ids.length === 0) return;
+        ids.forEach(id => prefetchInFlight.add(id));
+        if (prefetchAbortCtrl) prefetchAbortCtrl.abort();
+        const ctrl = new AbortController();
+        prefetchAbortCtrl = ctrl;
+        try {
+            const url = init.apiPlantsBatchUrl + '?nonyusakiIds=' + ids.map(encodeURIComponent).join(',');
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+                signal: ctrl.signal,
+                mcmNoProgress: true
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && data.plantsByNonyusaki && typeof data.plantsByNonyusaki === 'object') {
+                Object.keys(data.plantsByNonyusaki).forEach(k => {
+                    const nk = normId(k);
+                    if (nk && !plantsCache.has(nk)) {
+                        const list = data.plantsByNonyusaki[k];
+                        plantsCache.set(nk, Array.isArray(list) ? list : []);
+                    }
+                });
+            }
+        } catch (err) {
+            // バックグラウンド先読みのため失敗時は無視（クリック時に通常取得する）
+        } finally {
+            ids.forEach(id => prefetchInFlight.delete(id));
+        }
+    }
 
     async function loadPlantsForCustomer(nonyusakiId) {
         const key = normId(nonyusakiId);
@@ -944,7 +1011,8 @@ document.addEventListener('DOMContentLoaded', function () {
             method: 'GET',
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json' },
-            signal: plantsAbortCtrl.signal
+            signal: plantsAbortCtrl.signal,
+            mcmNoProgress: true
         });
         if (res.redirected && res.url && res.url.indexOf('/login') !== -1) {
             window.location.href = res.url;

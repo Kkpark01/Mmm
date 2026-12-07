@@ -112,6 +112,8 @@ public class Mcm2001uController extends com.daifuku.mcm.common.BaseController {
             model.addAttribute("readOnly", true);
             model.addAttribute("canUpdate", canUpdateMcm2003u(session));
             model.addAttribute("hasDelivery", true);
+            model.addAttribute("initialPlantsMap", null);
+            model.addAttribute("initialMitsumoriMap", null);
         } else {
             // セッションに検索結果があれば復元（PRGパターン）
             @SuppressWarnings("unchecked")
@@ -151,6 +153,17 @@ public class Mcm2001uController extends com.daifuku.mcm.common.BaseController {
 
                 model.addAttribute("plantList", activePlants);
                 model.addAttribute("mitsumoriList", activeMitsumori);
+
+                Map<String, Object> initialPlantsMap = new LinkedHashMap<>();
+                for (Map.Entry<String, List<Map<String, Object>>> e : savedResult.snapshotPlantsByNonyusaki().entrySet()) {
+                    initialPlantsMap.put(e.getKey(), toPlantJsonList(e.getValue()));
+                }
+                Map<String, Object> initialMitsumoriMap = new LinkedHashMap<>();
+                for (Map.Entry<String, List<Mcm2001uRowDto>> e : savedResult.snapshotMitsumoriByPlant().entrySet()) {
+                    initialMitsumoriMap.put(e.getKey(), toMitsumoriJsonList(e.getValue()));
+                }
+                model.addAttribute("initialPlantsMap", initialPlantsMap);
+                model.addAttribute("initialMitsumoriMap", initialMitsumoriMap);
             }
             model.addAttribute("readOnly", false);
             model.addAttribute("canUpdate", canUpdateMcm2003u(session));
@@ -196,24 +209,110 @@ public class Mcm2001uController extends com.daifuku.mcm.common.BaseController {
             body.put("plants", toPlantJsonList(plants));
 
             if (includeFirstMitsumori && !plants.isEmpty()) {
+                int plantLimit = Math.min(plants.size(), 20);
+                List<BigDecimal> plantIds = new ArrayList<>(plantLimit);
+                for (int i = 0; i < plantLimit; i++) {
+                    BigDecimal pId = decimalId(plants.get(i).get("PLANT_ID"));
+                    if (pId != null) plantIds.add(pId);
+                }
+                Map<String, List<Mcm2001uRowDto>> mMap = plantIds.isEmpty()
+                        ? Map.of()
+                        : service.getOrLoadMitsumoriForPlants(searchResult, savedForm, plantIds);
                 BigDecimal firstPlantId = decimalId(plants.get(0).get("PLANT_ID"));
                 if (firstPlantId != null) {
-                    List<Mcm2001uRowDto> mitsumori = service.getOrLoadMitsumori(searchResult, savedForm, firstPlantId);
+                    List<Mcm2001uRowDto> mitsumori = mMap.getOrDefault(firstPlantId.stripTrailingZeros().toPlainString(), List.of());
                     body.put("firstPlantId", firstPlantId.toPlainString());
                     body.put("mitsumori", toMitsumoriJsonList(mitsumori));
                 } else {
                     body.put("firstPlantId", null);
                     body.put("mitsumori", List.of());
                 }
+                Map<String, Object> mitsumoriByPlant = new LinkedHashMap<>();
+                for (Map.Entry<String, List<Mcm2001uRowDto>> e : mMap.entrySet()) {
+                    mitsumoriByPlant.put(e.getKey(), toMitsumoriJsonList(e.getValue()));
+                }
+                body.put("mitsumoriByPlant", mitsumoriByPlant);
             } else {
                 body.put("firstPlantId", null);
                 body.put("mitsumori", List.of());
+                body.put("mitsumoriByPlant", Map.of());
             }
             return ResponseEntity.ok(body);
         } catch (DataAccessException e) {
             log.error("MCM2001U apiPlants data access failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "画面の情報を取得できませんでした。再検索してから、もう一度操作してください。"));
+        }
+    }
+
+    /**
+     * 可視範囲の納入先ID群に紐づくプラントおよび見積を一括先読みしてJSON返却する
+     */
+    @GetMapping("/api/prefetch")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> apiPrefetch(
+            @RequestParam(value = "nonyusakiIds", required = false) List<BigDecimal> nonyusakiIds,
+            HttpSession session) {
+        SearchResult searchResult = (SearchResult)
+                session.getAttribute(Mcm2001uConstants.SESSION_KEY_SEARCH_RESULT);
+        Mcm2001uForm savedForm = (Mcm2001uForm)
+                session.getAttribute(Mcm2001uConstants.SESSION_KEY_FORM);
+
+        if (searchResult == null || nonyusakiIds == null || nonyusakiIds.isEmpty()) {
+            return ResponseEntity.ok(Map.of("plantsByNonyusaki", Map.of(), "mitsumoriByPlant", Map.of()));
+        }
+
+        List<Map<String, Object>> nonyusakiList = searchResult.getNonyusakiList();
+        java.util.Set<String> validIdSet = new java.util.HashSet<>(nonyusakiList != null ? nonyusakiList.size() * 2 : 16);
+        if (nonyusakiList != null) {
+            for (Map<String, Object> row : nonyusakiList) {
+                BigDecimal id = decimalId(row.get("NONYUSAKI_ID"));
+                if (id != null) {
+                    validIdSet.add(id.compareTo(BigDecimal.ZERO) == 0 ? "0" : id.stripTrailingZeros().toPlainString());
+                }
+            }
+        }
+        List<BigDecimal> validIds = new ArrayList<>();
+        for (BigDecimal id : nonyusakiIds) {
+            if (id == null) continue;
+            String key = id.compareTo(BigDecimal.ZERO) == 0 ? "0" : id.stripTrailingZeros().toPlainString();
+            if (validIdSet.contains(key)) {
+                validIds.add(id);
+                if (validIds.size() >= 30) break;
+            }
+        }
+        if (validIds.isEmpty()) {
+            return ResponseEntity.ok(Map.of("plantsByNonyusaki", Map.of(), "mitsumoriByPlant", Map.of()));
+        }
+
+        try {
+            service.prefetchBatch(searchResult, savedForm, validIds);
+            Map<String, Object> plantsByNonyusaki = new LinkedHashMap<>();
+            Map<String, Object> mitsumoriByPlant = new LinkedHashMap<>();
+            for (BigDecimal nId : validIds) {
+                String nKey = nId.compareTo(BigDecimal.ZERO) == 0 ? "0" : nId.stripTrailingZeros().toPlainString();
+                List<Map<String, Object>> plants = searchResult.getCachedPlants(nId);
+                plantsByNonyusaki.put(nKey, toPlantJsonList(plants));
+                if (plants != null) {
+                    for (Map<String, Object> p : plants) {
+                        BigDecimal pId = decimalId(p.get("PLANT_ID"));
+                        if (pId == null) continue;
+                        List<Mcm2001uRowDto> mitsumori = searchResult.getCachedMitsumori(pId);
+                        if (mitsumori != null) {
+                            String pKey = pId.compareTo(BigDecimal.ZERO) == 0 ? "0" : pId.stripTrailingZeros().toPlainString();
+                            mitsumoriByPlant.put(pKey, toMitsumoriJsonList(mitsumori));
+                        }
+                    }
+                }
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("plantsByNonyusaki", plantsByNonyusaki);
+            body.put("mitsumoriByPlant", mitsumoriByPlant);
+            return ResponseEntity.ok(body);
+        } catch (DataAccessException e) {
+            log.warn("MCM2001U apiPrefetch data access failed", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "先読み取得に失敗しました。"));
         }
     }
 

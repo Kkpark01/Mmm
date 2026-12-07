@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -105,6 +107,19 @@ public class Mcm1001uService {
         String pnkParam = addWildcard(plantNk);
 
         return repository.searchPlantWithConditions(cdParam, sidParam, nonyusakiNk, pnkParam, etc, nonyusakiId);
+    }
+
+    /**
+     * 検索条件＋複数納入先ID一括でプラント一覧を取得する（可視範囲先読み・バッチ取得用）。
+     */
+    public List<Mcm1001uPlantDto> searchPlantsForNonyusakis(
+            String supportId, String plantNk, Collection<BigDecimal> nonyusakiIds) {
+        if (nonyusakiIds == null || nonyusakiIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String sidParam = addPrefixWildcard(supportId);
+        String pnkParam = addWildcard(plantNk);
+        return repository.searchPlantsByNonyusakiIds(sidParam, pnkParam, nonyusakiIds);
     }
 
     // ========================================================

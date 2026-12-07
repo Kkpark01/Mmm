@@ -573,6 +573,9 @@ window.__MCM2001U_INIT__ = {
     hasDelivery: /*[[${hasDelivery}]]*/ false,
     apiPlantsUrl: /*[[@{/mcm2001u/api/plants}]]*/ '/mcm2001u/api/plants',
     apiMitsumoriUrl: /*[[@{/mcm2001u/api/mitsumori}]]*/ '/mcm2001u/api/mitsumori',
+    apiPrefetchUrl: /*[[@{/mcm2001u/api/prefetch}]]*/ '/mcm2001u/api/prefetch',
+    initialPlantsMap: /*[[${initialPlantsMap}]]*/ null,
+    initialMitsumoriMap: /*[[${initialMitsumoriMap}]]*/ null,
     linkMcm1004uUrl: /*[[@{/mcm2001u/link/mcm1004u}]]*/ '/mcm2001u/link/mcm1004u',
     linkMcm1005uUrl: /*[[@{/mcm2001u/link/mcm1005u}]]*/ '/mcm2001u/link/mcm1005u'
 };
@@ -757,6 +760,35 @@ document.addEventListener('DOMContentLoaded', function () {
             : (serverPlants.length ? serverPlants[0].plantId : '');
         if (serverPlantId && !mitsumoriCache.has(serverPlantId)) {
             mitsumoriCache.set(serverPlantId, []);
+        }
+
+        // サーバーが事前ロードした可視範囲分のキャッシュを取り込む
+        if (init.initialPlantsMap && typeof init.initialPlantsMap === 'object') {
+            Object.keys(init.initialPlantsMap).forEach(k => {
+                const nk = normId(k);
+                if (nk && !plantsCache.has(nk)) {
+                    const list = init.initialPlantsMap[k];
+                    plantsCache.set(nk, Array.isArray(list) ? list : []);
+                }
+            });
+            init.initialPlantsMap = null;
+        }
+        if (init.initialMitsumoriMap && typeof init.initialMitsumoriMap === 'object') {
+            Object.keys(init.initialMitsumoriMap).forEach(k => {
+                const pk = normId(k);
+                if (pk && !mitsumoriCache.has(pk)) {
+                    const raw = init.initialMitsumoriMap[k];
+                    const list = Array.isArray(raw) ? raw : [];
+                    if (savedIdSet !== null) {
+                        for (let i = 0; i < list.length; i++) {
+                            const tmId = normId(list[i].tmKeiyakujikanId);
+                            if (tmId) list[i].checkbox = savedIdSet.has(tmId) ? 1 : 0;
+                        }
+                    }
+                    mitsumoriCache.set(pk, list);
+                }
+            });
+            init.initialMitsumoriMap = null;
         }
     })();
 
@@ -1028,6 +1060,7 @@ document.addEventListener('DOMContentLoaded', function () {
             frag.appendChild(createSpacerRow(range.bottomH, 7));
         }
         nonyusakiTbody.replaceChildren(frag);
+        if (typeof scheduleVisiblePrefetch === 'function') scheduleVisiblePrefetch(150);
     }
 
     function scrollCustomerIntoView(idx) {
@@ -1457,13 +1490,17 @@ document.addEventListener('DOMContentLoaded', function () {
     let mitsumoriAbortCtrl = null;
     let customerFetchTimer = 0;
     let plantFetchTimer = 0;
+    const prefetchInFlight = new Set();
+    let prefetchTimer = 0;
+    let prefetchAbortCtrl = null;
 
     async function fetchJson(url, signal) {
         const res = await fetch(url, {
             method: 'GET',
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json' },
-            signal: signal
+            signal: signal,
+            mcmNoProgress: true
         });
         if (res.redirected && res.url && res.url.indexOf('/login') !== -1) {
             window.location.href = res.url;
@@ -1482,6 +1519,58 @@ document.addEventListener('DOMContentLoaded', function () {
         return data;
     }
 
+    function scheduleVisiblePrefetch(delayMs) {
+        if (init.hasDelivery || !init.apiPrefetchUrl || nonyusakiRows.length === 0) return;
+        if (prefetchTimer) clearTimeout(prefetchTimer);
+        prefetchTimer = setTimeout(runVisiblePrefetch, delayMs || 150);
+    }
+
+    async function runVisiblePrefetch() {
+        prefetchTimer = 0;
+        if (init.hasDelivery || !init.apiPrefetchUrl || nonyusakiRows.length === 0) return;
+        const start = Math.max(0, vsStart);
+        const end = Math.min(nonyusakiRows.length, vsEnd > 0 ? vsEnd : Math.min(nonyusakiRows.length, 25));
+        const ids = [];
+        for (let i = start; i < end && ids.length < 25; i++) {
+            const id = nonyusakiRows[i].id;
+            if (id && !plantsCache.has(id) && !prefetchInFlight.has(id)) {
+                ids.push(id);
+            }
+        }
+        if (ids.length === 0) return;
+        ids.forEach(id => prefetchInFlight.add(id));
+        if (prefetchAbortCtrl) prefetchAbortCtrl.abort();
+        const ctrl = new AbortController();
+        prefetchAbortCtrl = ctrl;
+        try {
+            const url = init.apiPrefetchUrl + '?nonyusakiIds=' + ids.map(encodeURIComponent).join(',');
+            const data = await fetchJson(url, ctrl.signal);
+            if (!data) return;
+            if (data.plantsByNonyusaki && typeof data.plantsByNonyusaki === 'object') {
+                Object.keys(data.plantsByNonyusaki).forEach(k => {
+                    const nk = normId(k);
+                    if (nk && !plantsCache.has(nk)) {
+                        const list = data.plantsByNonyusaki[k];
+                        plantsCache.set(nk, Array.isArray(list) ? list : []);
+                    }
+                });
+            }
+            if (data.mitsumoriByPlant && typeof data.mitsumoriByPlant === 'object') {
+                Object.keys(data.mitsumoriByPlant).forEach(k => {
+                    const pk = normId(k);
+                    if (pk && !mitsumoriCache.has(pk)) {
+                        const list = data.mitsumoriByPlant[k];
+                        mitsumoriCache.set(pk, Array.isArray(list) ? list : []);
+                    }
+                });
+            }
+        } catch (err) {
+            // バックグラウンド先読みのため失敗時は無視（クリック時に通常取得する）
+        } finally {
+            ids.forEach(id => prefetchInFlight.delete(id));
+        }
+    }
+
     async function loadPlantsForCustomer(nonyusakiId) {
         const key = normId(nonyusakiId);
         if (plantsCache.has(key)) {
@@ -1494,6 +1583,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!data) return [];
         const plants = Array.isArray(data.plants) ? data.plants : [];
         plantsCache.set(key, plants);
+        if (data.mitsumoriByPlant && typeof data.mitsumoriByPlant === 'object') {
+            Object.keys(data.mitsumoriByPlant).forEach(k => {
+                const pk = normId(k);
+                if (pk && !mitsumoriCache.has(pk)) {
+                    const list = data.mitsumoriByPlant[k];
+                    mitsumoriCache.set(pk, Array.isArray(list) ? list : []);
+                }
+            });
+        }
         if (data.firstPlantId) {
             const firstKey = normId(data.firstPlantId);
             if (!mitsumoriCache.has(firstKey)) {

@@ -10,9 +10,17 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 【変換元】Mcm2001uDataSet.Designer.vb（TableAdapter群）
@@ -28,6 +36,8 @@ import java.util.Map;
  */
 @Repository
 public class Mcm2001uJdbcRepository {
+
+    private static final int IN_CHUNK_SIZE = 1000;
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -192,6 +202,9 @@ public class Mcm2001uJdbcRepository {
      * 納入先IDで絞り込んだプラントマスタ動的検索（オンデマンド子表読込用）
      */
     public List<Map<String, Object>> searchPlant(Mcm2001uForm form, BigDecimal nonyusakiId) {
+        if (nonyusakiId != null) {
+            return searchPlantsByNonyusakiIds(form, Collections.singletonList(nonyusakiId));
+        }
         StringBuilder sql = new StringBuilder();
         MapSqlParameterSource params = new MapSqlParameterSource();
 
@@ -205,17 +218,7 @@ public class Mcm2001uJdbcRepository {
         sql.append("FROM MCM.MCM_MA_PLANT MAB ");
         sql.append("WHERE 1 = 1 ");
 
-        if (nonyusakiId != null) {
-            sql.append("AND MAB.NONYUSAKI_ID = :nonyusakiId ");
-            params.addValue("nonyusakiId", nonyusakiId);
-        }
-
         if (form != null) {
-            /*
-             * 【変換元】CONDITION[0] SUFFIX="%"
-             *   元コード: EXISTS (SELECT MAA.NONYUSAKI_ID FROM MCM_MA_NONYUSAKI MAA
-             *             WHERE MAA.NONYUSAKI_ID = MAB.NONYUSAKI_ID AND MAA.NONYUSAKI_CD LIKE :{0})
-             */
             // 【VB版準拠】以下の文字列検索は Oracle と同じ比較（大文字小文字・全角半角・かなを区別）にするため COLLATE Japanese_BIN2。LIKE の [ は文字扱い
             if (isNotBlank(form.getNonyusakiCd())) {
                 sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
@@ -224,11 +227,6 @@ public class Mcm2001uJdbcRepository {
                 params.addValue("nonyusakiCd", SearchSqlUtils.likeLiteralBracket(form.getNonyusakiCd()) + "%");
             }
 
-            /*
-             * 【変換元】CONDITION[1]
-             *   元コード: EXISTS (SELECT * FROM MCM_MA_NONYUSAKI MAA WHERE ...
-             *             AND INSTR(UPPER(...), UPPER(:{1})) > 0)
-             */
             if (isNotBlank(form.getNonyusakiNk())) {
                 sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
                 sql.append("  WHERE MAA.NONYUSAKI_ID = MAB.NONYUSAKI_ID ");
@@ -239,9 +237,6 @@ public class Mcm2001uJdbcRepository {
                 params.addValue("nonyusakiNk", form.getNonyusakiNk());
             }
 
-            /*
-             * 【変換元】CONDITION[2]
-             */
             if (isNotBlank(form.getEtc())) {
                 sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
                 sql.append("  WHERE MAA.NONYUSAKI_ID = MAB.NONYUSAKI_ID ");
@@ -253,19 +248,11 @@ public class Mcm2001uJdbcRepository {
                 params.addValue("etc", form.getEtc());
             }
 
-            /*
-             * 【変換元】CONDITION[3] SUFFIX="%"
-             *   元コード: MAB.SUPPORT_ID LIKE :{3}
-             */
             if (isNotBlank(form.getSupportId())) {
                 sql.append("AND MAB.SUPPORT_ID COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE :supportId ");
                 params.addValue("supportId", SearchSqlUtils.likeLiteralBracket(form.getSupportId()) + "%");
             }
 
-            /*
-             * 【変換元】CONDITION[4] PREFIX="%" SUFFIX="%"
-             *   元コード: UPPER(MAB.PLANT_NK) LIKE UPPER(:{4})
-             */
             if (isNotBlank(form.getPlantNk())) {
                 sql.append("AND UPPER(MAB.PLANT_NK) COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE UPPER(:plantNk) ");
                 params.addValue("plantNk", "%" + SearchSqlUtils.likeLiteralBracket(form.getPlantNk()) + "%");
@@ -275,6 +262,56 @@ public class Mcm2001uJdbcRepository {
         sql.append("ORDER BY MAB.SUPPORT_ID ASC ");
 
         return jdbc.queryForList(sql.toString(), params);
+    }
+
+    /**
+     * 複数納入先ID一括のプラントマスタ検索（可視範囲先読み・バッチ取得用）。
+     * nonyusakiIds 自体が納入先側検索条件で絞り込み済みのため、納入先側の重複EXISTS(CHARINDEX)は省略する。
+     */
+    public List<Map<String, Object>> searchPlantsByNonyusakiIds(Mcm2001uForm form, Collection<BigDecimal> nonyusakiIds) {
+        if (nonyusakiIds == null || nonyusakiIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<BigDecimal> distinctIds = new ArrayList<>(new LinkedHashSet<>(nonyusakiIds));
+        distinctIds.removeIf(java.util.Objects::isNull);
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        StringBuilder filterSql = new StringBuilder();
+        MapSqlParameterSource baseParams = new MapSqlParameterSource();
+        if (form != null) {
+            if (isNotBlank(form.getSupportId())) {
+                filterSql.append("AND MAB.SUPPORT_ID COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE :supportId ");
+                baseParams.addValue("supportId", SearchSqlUtils.likeLiteralBracket(form.getSupportId()) + "%");
+            }
+            if (isNotBlank(form.getPlantNk())) {
+                filterSql.append("AND UPPER(MAB.PLANT_NK) COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE UPPER(:plantNk) ");
+                baseParams.addValue("plantNk", "%" + SearchSqlUtils.likeLiteralBracket(form.getPlantNk()) + "%");
+            }
+        }
+
+        String selectSql =
+                "SELECT " +
+                "  MAB.PLANT_ID, MAB.NONYUSAKI_ID, MAB.SUPPORT_ID, MAB.PLANT_NK, " +
+                "  MAB.NONYUBUSYO_NK, MAB.NONYUTANTOSYA_NK, MAB.NONYUTEL_NO, " +
+                "  MAB.NONYUFAX_NO, MAB.SYSTEMKADOJIKAN, MAB.SYSTEMKADONISSU, " +
+                "  MAB.SYSTEMKADOYOUBI, MAB.NONYU_DT, MAB.TEKKYO_DT, " +
+                "  MAB.HOSYUSYUSOKU_DT, MAB.BIKO, MAB.DTSRENKEI_FLG, " +
+                "  MAB.CREATED_DT, MAB.CREATED_BY, MAB.LASTUPDATE_DT, MAB.LASTUPDATE_BY " +
+                "FROM MCM.MCM_MA_PLANT MAB " +
+                "WHERE MAB.NONYUSAKI_ID IN (:nonyusakiIds) " +
+                filterSql +
+                "ORDER BY MAB.NONYUSAKI_ID ASC, MAB.SUPPORT_ID ASC";
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (int from = 0; from < distinctIds.size(); from += IN_CHUNK_SIZE) {
+            List<BigDecimal> sub = distinctIds.subList(from, Math.min(from + IN_CHUNK_SIZE, distinctIds.size()));
+            MapSqlParameterSource params = new MapSqlParameterSource(baseParams.getValues());
+            params.addValue("nonyusakiIds", sub);
+            result.addAll(jdbc.queryForList(selectSql, params));
+        }
+        return result;
     }
 
     // ================================================================
@@ -298,104 +335,277 @@ public class Mcm2001uJdbcRepository {
      * プラントIDで絞り込んだ取引先見積動的検索（オンデマンド孫表読込用）
      */
     public List<Mcm2001uRowDto> searchMitsumori(Mcm2001uForm form, BigDecimal plantId) {
-        StringBuilder sql = new StringBuilder();
-        MapSqlParameterSource params = new MapSqlParameterSource();
-
-        sql.append("SELECT DISTINCT ");
-        sql.append("  0 AS CHECKBOX, ");
-        sql.append("  CASE ISNULL(TMV.TKA_JOTAI, '0') WHEN '0' THEN NULL ");
-        sql.append("    ELSE ISNULL(TMV.TKA_KEIYAKU_NO, '------') END AS TKA_KEIYAKU_NO, ");
-        sql.append("  TMV.TKA_TK_KEIYAKU_ID, ");
-        sql.append("  TMB.TM_KEIYAKUJIKAN_ID, TMB.KEIYAKUJIKANTAI, TMB.JOTAI, ");
-        sql.append("  TMA.TORIHIKISAKI_NK, TMA.MITSUMORI_DT, TMA.TM_IRAI_ID, ");
-        sql.append("  TMA.TM_IRAI_NO, TMA.HOSYUHOHO, TMA.TENKENUMU, ");
-        sql.append("  TMA.TENKENKANOYOBI, TMA.YAKANTAIOUMU, MAE.PLANT_ID, ");
-        sql.append("  TMA.NONYUSAKI_ID, TMA.NONYUSAKI_CD, TMA.NONYUSAKI_NK, ");
-        sql.append("  TMA.SUPPORT_ID, TMA.PLANT_NK ");
-        sql.append("FROM MCM.MCM_TM_MITSUMORI TMA ");
-        sql.append("  INNER JOIN MCM.MCM_TM_KEIYAKUJIKAN TMB ON TMA.TM_IRAI_ID = TMB.TM_IRAI_ID ");
-        sql.append("  INNER JOIN MCM.MCM_TM_KIKIKOSEI TMC ON TMA.TM_IRAI_ID = TMC.TM_IRAI_ID ");
-        sql.append("  INNER JOIN MCM.MCM_MA_KIKIKOSEI MAE ON TMC.KIKIKOSEI_ID = MAE.KIKIKOSEI_ID ");
-        sql.append("  INNER JOIN MCM.MCM_MA_PLANT MAB ON MAE.PLANT_ID = MAB.PLANT_ID ");
-        sql.append("  LEFT OUTER JOIN MCM.MCM_TM_KEIYAKU_NO_V TMV ");
-        sql.append("    ON TMV.TMB_TM_KEIYAKUJIKAN_ID = TMB.TM_KEIYAKUJIKAN_ID ");
-        sql.append("WHERE TMB.JOTAI IN ('1', '2') ");
-        sql.append("  AND (TMV.TKA_JOTAI IS NULL OR TMV.TKA_JOTAI IN ('1','2')) ");
-
         if (plantId != null) {
-            sql.append("AND MAE.PLANT_ID = :plantId ");
-            params.addValue("plantId", plantId);
+            return searchMitsumoriByPlantIds(form, Collections.singletonList(plantId));
         }
-
-        // ----- 動的条件 -----
-        // 【VB版準拠】以下の文字列検索は Oracle と同じ比較（大文字小文字・全角半角・かなを区別）にするため COLLATE Japanese_BIN2。LIKE の [ は文字扱い
-        if (form != null) {
-            if (isNotBlank(form.getNonyusakiCd())) {
-                sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
-                sql.append("  WHERE MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID ");
-                sql.append("  AND MAA.NONYUSAKI_CD COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE :nonyusakiCd) ");
-                params.addValue("nonyusakiCd", SearchSqlUtils.likeLiteralBracket(form.getNonyusakiCd()) + "%");
-            }
-
-            if (isNotBlank(form.getNonyusakiNk())) {
-                sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
-                sql.append("  WHERE MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID ");
-                sql.append("  AND CHARINDEX(UPPER(:nonyusakiNk), ");
-                sql.append("    UPPER(ISNULL(MAA.NONYUSAKI_NK,'') + ' ' + ISNULL(MAA.KYUNONYUSAKI_NK,'') ");
-                sql.append("    + ' ' + ISNULL(MAA.NONYUSAKIKOJO_NK,'') + ' ' + ISNULL(MAA.NONYUSAKIKANA_KN,'') ");
-                sql.append("    + ' ' + ISNULL(MAA.NONYUSAKIEIMEI_EN,'')) COLLATE ").append(SearchSqlUtils.BIN).append(") > 0) ");
-                params.addValue("nonyusakiNk", form.getNonyusakiNk());
-            }
-
-            if (isNotBlank(form.getEtc())) {
-                sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
-                sql.append("  WHERE MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID ");
-                sql.append("  AND CHARINDEX(UPPER(:etc), ");
-                sql.append("    UPPER(ISNULL(MAA.YUBIN_NO,'') + ' ' + ISNULL(MAA.JUSYO1_NK,'') ");
-                sql.append("    + ' ' + ISNULL(MAA.JUSYO2_NK,'') + ' ' + ISNULL(MAA.KUNI_NK,'') ");
-                sql.append("    + ' ' + ISNULL(MAA.TEL_NO,'') + ' ' + ISNULL(MAA.FAX_NO,'') ");
-                sql.append("    + ' ' + ISNULL(MAA.BIKO,'')) COLLATE ").append(SearchSqlUtils.BIN).append(") > 0) ");
-                params.addValue("etc", form.getEtc());
-            }
-
-            if (isNotBlank(form.getSupportId())) {
-                // 【VB版準拠】Mcm2001u_MCM_TM_MITSUMORITableAdapter.xml と同じく、見積のプラント（TMA.PLANT_ID）で判定する
-                //   （従来は機器構成経由で結合したプラント MAB の値で判定していた）
-                sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_PLANT SMB WHERE SMB.PLANT_ID = TMA.PLANT_ID ");
-                sql.append("  AND SMB.SUPPORT_ID COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE :supportId) ");
-                params.addValue("supportId", SearchSqlUtils.likeLiteralBracket(form.getSupportId()) + "%");
-            }
-
-            if (isNotBlank(form.getPlantNk())) {
-                sql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_PLANT SMB WHERE SMB.PLANT_ID = TMA.PLANT_ID ");
-                sql.append("  AND UPPER(SMB.PLANT_NK) COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE UPPER(:plantNk)) ");
-                params.addValue("plantNk", "%" + SearchSqlUtils.likeLiteralBracket(form.getPlantNk()) + "%");
-            }
-        }
-
-        /*
-         * 【変換元】CONDITION[5] - プラントID整合性チェック（常時適用）
-         *   元コード: (SELECT MIN(CASE SMA.PLANT_ID WHEN NVL(SAE.PLANT_ID, 0) THEN 1 ELSE 0 END)
-         *             FROM MCM_TM_MITSUMORI SMA INNER JOIN ... WHERE SMC.TM_IRAI_ID = TMC.TM_IRAI_ID) = 1
-         */
-        sql.append("AND ( ");
-        sql.append("  SELECT MIN(CASE SMA.PLANT_ID WHEN ISNULL(SAE.PLANT_ID, 0) THEN 1 ELSE 0 END) ");
-        sql.append("  FROM MCM.MCM_TM_MITSUMORI SMA ");
-        sql.append("    INNER JOIN MCM.MCM_TM_KIKIKOSEI SMC ON SMA.TM_IRAI_ID = SMC.TM_IRAI_ID ");
-        sql.append("    INNER JOIN MCM.MCM_TM_KIKIMEISAI SMD ON SMD.TM_KIKIKOSEI_ID = SMC.TM_KIKIKOSEI_ID ");
-        sql.append("    INNER JOIN MCM.MCM_MA_KIKIMEISAI SAF ON SAF.KIKIMEISAI_ID = SMD.KIKIMEISAI_ID ");
-        sql.append("    LEFT OUTER JOIN MCM.MCM_MA_KIKIKOSEI SAE ON SAE.KIKIKOSEI_ID = SAF.KIKIKOSEI_ID ");
-        sql.append("  WHERE SMC.TM_IRAI_ID = TMC.TM_IRAI_ID) = 1 ");
-
-        sql.append("ORDER BY TMA.TM_IRAI_NO ASC ");
-
-        return jdbc.query(sql.toString(), params, (rs, rowNum) -> mapMitsumoriRow(rs));
+        return executeMitsumoriQuery(form, null, false);
     }
 
     /**
-     * ResultSet → Mcm2001uRowDto マッピング
+     * 複数プラントID一括の取引先見積動的検索（先読み・バッチ取得用）
      */
-    private Mcm2001uRowDto mapMitsumoriRow(ResultSet rs) throws SQLException {
+    public List<Mcm2001uRowDto> searchMitsumoriByPlantIds(Mcm2001uForm form, Collection<BigDecimal> plantIds) {
+        if (plantIds == null || plantIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<BigDecimal> distinctIds = new ArrayList<>(new LinkedHashSet<>(plantIds));
+        distinctIds.removeIf(java.util.Objects::isNull);
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return executeMitsumoriQuery(form, distinctIds, false);
+    }
+
+    private List<Mcm2001uRowDto> executeMitsumoriQuery(Mcm2001uForm form, List<BigDecimal> plantIds, boolean deliveryMode) {
+        StringBuilder whereSql = new StringBuilder();
+        MapSqlParameterSource baseParams = new MapSqlParameterSource();
+
+        if (deliveryMode) {
+            whereSql.append("WHERE TMB.JOTAI IN ('1', '2', '4') ");
+        } else {
+            whereSql.append("WHERE TMB.JOTAI IN ('1', '2') ");
+        }
+
+        if (!deliveryMode && form != null) {
+            // 【VB版準拠】TMA.NONYUSAKI_ID と MAB.NONYUSAKI_ID が異なるレガシーデータにも対応するため、plantIds指定時も MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID の EXISTS 判定を維持する
+            if (isNotBlank(form.getNonyusakiCd())) {
+                whereSql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
+                whereSql.append("  WHERE MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID ");
+                whereSql.append("  AND MAA.NONYUSAKI_CD COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE :nonyusakiCd) ");
+                baseParams.addValue("nonyusakiCd", SearchSqlUtils.likeLiteralBracket(form.getNonyusakiCd()) + "%");
+            }
+            if (isNotBlank(form.getNonyusakiNk())) {
+                whereSql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
+                whereSql.append("  WHERE MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID ");
+                whereSql.append("  AND CHARINDEX(UPPER(:nonyusakiNk), ");
+                whereSql.append("    UPPER(ISNULL(MAA.NONYUSAKI_NK,'') + ' ' + ISNULL(MAA.KYUNONYUSAKI_NK,'') ");
+                whereSql.append("    + ' ' + ISNULL(MAA.NONYUSAKIKOJO_NK,'') + ' ' + ISNULL(MAA.NONYUSAKIKANA_KN,'') ");
+                whereSql.append("    + ' ' + ISNULL(MAA.NONYUSAKIEIMEI_EN,'')) COLLATE ").append(SearchSqlUtils.BIN).append(") > 0) ");
+                baseParams.addValue("nonyusakiNk", form.getNonyusakiNk());
+            }
+            if (isNotBlank(form.getEtc())) {
+                whereSql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_NONYUSAKI MAA ");
+                whereSql.append("  WHERE MAA.NONYUSAKI_ID = TMA.NONYUSAKI_ID ");
+                whereSql.append("  AND CHARINDEX(UPPER(:etc), ");
+                whereSql.append("    UPPER(ISNULL(MAA.YUBIN_NO,'') + ' ' + ISNULL(MAA.JUSYO1_NK,'') ");
+                whereSql.append("    + ' ' + ISNULL(MAA.JUSYO2_NK,'') + ' ' + ISNULL(MAA.KUNI_NK,'') ");
+                whereSql.append("    + ' ' + ISNULL(MAA.TEL_NO,'') + ' ' + ISNULL(MAA.FAX_NO,'') ");
+                whereSql.append("    + ' ' + ISNULL(MAA.BIKO,'')) COLLATE ").append(SearchSqlUtils.BIN).append(") > 0) ");
+                baseParams.addValue("etc", form.getEtc());
+            }
+            if (isNotBlank(form.getSupportId())) {
+                // 【VB版準拠】Mcm2001u_MCM_TM_MITSUMORITableAdapter.xml と同じく、見積のプラント（TMA.PLANT_ID）で判定する
+                whereSql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_PLANT SMB WHERE SMB.PLANT_ID = TMA.PLANT_ID ");
+                whereSql.append("  AND SMB.SUPPORT_ID COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE :supportId) ");
+                baseParams.addValue("supportId", SearchSqlUtils.likeLiteralBracket(form.getSupportId()) + "%");
+            }
+            if (isNotBlank(form.getPlantNk())) {
+                whereSql.append("AND EXISTS (SELECT 1 FROM MCM.MCM_MA_PLANT SMB WHERE SMB.PLANT_ID = TMA.PLANT_ID ");
+                whereSql.append("  AND UPPER(SMB.PLANT_NK) COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE UPPER(:plantNk)) ");
+                baseParams.addValue("plantNk", "%" + SearchSqlUtils.likeLiteralBracket(form.getPlantNk()) + "%");
+            }
+        }
+
+        // CONDITION[5]: プラントID整合性チェック（MIN = 1 を EXISTS + NOT EXISTS へ等価展開し早期打切り可能にする）
+        whereSql.append("AND EXISTS ( ");
+        whereSql.append("  SELECT 1 ");
+        whereSql.append("  FROM MCM.MCM_TM_MITSUMORI SMA ");
+        whereSql.append("    INNER JOIN MCM.MCM_TM_KIKIKOSEI SMC ON SMA.TM_IRAI_ID = SMC.TM_IRAI_ID ");
+        whereSql.append("    INNER JOIN MCM.MCM_TM_KIKIMEISAI SMD ON SMD.TM_KIKIKOSEI_ID = SMC.TM_KIKIKOSEI_ID ");
+        whereSql.append("    INNER JOIN MCM.MCM_MA_KIKIMEISAI SAF ON SAF.KIKIMEISAI_ID = SMD.KIKIMEISAI_ID ");
+        whereSql.append("  WHERE SMC.TM_IRAI_ID = TMC.TM_IRAI_ID ");
+        whereSql.append(") ");
+        whereSql.append("AND NOT EXISTS ( ");
+        whereSql.append("  SELECT 1 ");
+        whereSql.append("  FROM MCM.MCM_TM_MITSUMORI SMA ");
+        whereSql.append("    INNER JOIN MCM.MCM_TM_KIKIKOSEI SMC ON SMA.TM_IRAI_ID = SMC.TM_IRAI_ID ");
+        whereSql.append("    INNER JOIN MCM.MCM_TM_KIKIMEISAI SMD ON SMD.TM_KIKIKOSEI_ID = SMC.TM_KIKIKOSEI_ID ");
+        whereSql.append("    INNER JOIN MCM.MCM_MA_KIKIMEISAI SAF ON SAF.KIKIMEISAI_ID = SMD.KIKIMEISAI_ID ");
+        whereSql.append("    LEFT OUTER JOIN MCM.MCM_MA_KIKIKOSEI SAE ON SAE.KIKIKOSEI_ID = SAF.KIKIKOSEI_ID ");
+        whereSql.append("  WHERE SMC.TM_IRAI_ID = TMC.TM_IRAI_ID ");
+        whereSql.append("    AND (SMA.PLANT_ID IS NULL OR SMA.PLANT_ID <> ISNULL(SAE.PLANT_ID, 0)) ");
+        whereSql.append(") ");
+
+        String selectHead =
+                "SELECT DISTINCT " +
+                "  0 AS CHECKBOX, " +
+                "  TMB.TM_KEIYAKUJIKAN_ID, TMB.KEIYAKUJIKANTAI, TMB.JOTAI, " +
+                "  TMA.TORIHIKISAKI_NK, TMA.MITSUMORI_DT, TMA.TM_IRAI_ID, " +
+                "  TMA.TM_IRAI_NO, TMA.HOSYUHOHO, TMA.TENKENUMU, " +
+                "  TMA.TENKENKANOYOBI, TMA.YAKANTAIOUMU, MAE.PLANT_ID, " +
+                "  TMA.NONYUSAKI_ID, TMA.NONYUSAKI_CD, TMA.NONYUSAKI_NK, " +
+                "  TMA.SUPPORT_ID, TMA.PLANT_NK " +
+                "FROM MCM.MCM_TM_MITSUMORI TMA " +
+                "  INNER JOIN MCM.MCM_TM_KEIYAKUJIKAN TMB ON TMA.TM_IRAI_ID = TMB.TM_IRAI_ID " +
+                "  INNER JOIN MCM.MCM_TM_KIKIKOSEI TMC ON TMA.TM_IRAI_ID = TMC.TM_IRAI_ID " +
+                "  INNER JOIN MCM.MCM_MA_KIKIKOSEI MAE ON TMC.KIKIKOSEI_ID = MAE.KIKIKOSEI_ID " +
+                "  INNER JOIN MCM.MCM_MA_PLANT MAB ON MAE.PLANT_ID = MAB.PLANT_ID ";
+
+        List<Mcm2001uRowDto> baseRows;
+        if (plantIds == null) {
+            String sql = selectHead + whereSql + "ORDER BY TMA.TM_IRAI_NO ASC ";
+            baseRows = jdbc.query(sql, baseParams, (rs, rowNum) -> mapMitsumoriBaseRow(rs));
+        } else {
+            String sql = selectHead + whereSql + "AND MAE.PLANT_ID IN (:plantIds) ORDER BY TMA.TM_IRAI_NO ASC ";
+            baseRows = new ArrayList<>();
+            int chunkCount = 0;
+            for (int from = 0; from < plantIds.size(); from += IN_CHUNK_SIZE) {
+                List<BigDecimal> sub = plantIds.subList(from, Math.min(from + IN_CHUNK_SIZE, plantIds.size()));
+                MapSqlParameterSource params = new MapSqlParameterSource(baseParams.getValues());
+                params.addValue("plantIds", sub);
+                baseRows.addAll(jdbc.query(sql, params, (rs, rowNum) -> mapMitsumoriBaseRow(rs)));
+                chunkCount++;
+            }
+            if (chunkCount > 1) {
+                baseRows.sort(Comparator.comparing(Mcm2001uRowDto::getTmIraiNo,
+                        Comparator.nullsLast(Comparator.naturalOrder())));
+            }
+        }
+
+        return attachKeiyakuInfo(baseRows, !deliveryMode);
+    }
+
+    private static final class KeiyakuNoInfo {
+        final String tkaKeiyakuNo;
+        final BigDecimal tkaTkKeiyakuId;
+        final String tkaJotai;
+
+        KeiyakuNoInfo(String tkaKeiyakuNo, BigDecimal tkaTkKeiyakuId, String tkaJotai) {
+            this.tkaKeiyakuNo = tkaKeiyakuNo;
+            this.tkaTkKeiyakuId = tkaTkKeiyakuId;
+            this.tkaJotai = tkaJotai;
+        }
+    }
+
+    private static String idKey(BigDecimal id) {
+        if (id == null) {
+            return "";
+        }
+        if (id.compareTo(BigDecimal.ZERO) == 0) {
+            return "0";
+        }
+        return id.stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * Step B: 対象見積契約時間ID群についてのみ契約番号情報を解決（MCM_TM_KEIYAKU_NO_V の全件走査を回避）
+     */
+    private Map<String, List<KeiyakuNoInfo>> findKeiyakuNoByKeiyakujikanIds(Collection<BigDecimal> keiyakujikanIds) {
+        Map<String, List<KeiyakuNoInfo>> result = new HashMap<>();
+        if (keiyakujikanIds == null || keiyakujikanIds.isEmpty()) {
+            return result;
+        }
+        List<BigDecimal> ids = new ArrayList<>(new LinkedHashSet<>(keiyakujikanIds));
+        ids.removeIf(java.util.Objects::isNull);
+        if (ids.isEmpty()) {
+            return result;
+        }
+
+        String sql =
+                "SELECT DISTINCT " +
+                "  TMG.TM_KEIYAKUJIKAN_ID AS TMB_TM_KEIYAKUJIKAN_ID, " +
+                "  TKA.KEIYAKU_NO AS TKA_KEIYAKU_NO, " +
+                "  TKA.TK_KEIYAKU_ID AS TKA_TK_KEIYAKU_ID, " +
+                "  TKA.JOTAI AS TKA_JOTAI " +
+                "FROM MCM.MCM_TM_KIKAN TMG " +
+                "  INNER JOIN MCM.MCM_TM_TANKA TMF ON TMF.TM_KIKAN_ID = TMG.TM_KIKAN_ID " +
+                "  INNER JOIN MCM.MCM_TK_TANKA TKF ON TKF.TM_TANKA_ID = TMF.TM_TANKA_ID " +
+                "  INNER JOIN MCM.MCM_TK_KIKIMEISAI TKD ON TKD.TK_KIKIMEISAI_ID = TKF.TK_KIKIMEISAI_ID " +
+                "  INNER JOIN MCM.MCM_TK_KIKIKOSEI TKC ON TKC.TK_KIKIKOSEI_ID = TKD.TK_KIKIKOSEI_ID " +
+                "  INNER JOIN MCM.MCM_TK_KIKAN TKB ON TKB.TK_KIKAN_ID = TKC.TK_KIKAN_ID " +
+                "  INNER JOIN MCM.MCM_TK_KEIYAKU TKA ON TKA.TK_KEIYAKU_ID = TKB.TK_KEIYAKU_ID " +
+                "WHERE TMG.TM_KEIYAKUJIKAN_ID IN (:keiyakujikanIds) " +
+                "  AND TKB.YUKO_FLG <= 0 " +
+                "  AND TKB.TK_KIKAN_ID = ( " +
+                "    SELECT MAX(S.TK_KIKAN_ID) " +
+                "    FROM MCM.MCM_TK_KIKAN S " +
+                "    WHERE S.TK_KEIYAKU_ID = TKA.TK_KEIYAKU_ID " +
+                "      AND S.YUKO_FLG <= 0 " +
+                "  ) " +
+                "  AND EXISTS ( " +
+                "    SELECT 1 " +
+                "    FROM MCM.MCM_TK_KOTAIMEISAI TKE " +
+                "    WHERE TKE.TK_KIKIMEISAI_ID = TKD.TK_KIKIMEISAI_ID " +
+                "  )";
+
+        for (int from = 0; from < ids.size(); from += IN_CHUNK_SIZE) {
+            List<BigDecimal> sub = ids.subList(from, Math.min(from + IN_CHUNK_SIZE, ids.size()));
+            MapSqlParameterSource params = new MapSqlParameterSource("keiyakujikanIds", sub);
+            jdbc.query(sql, params, rs -> {
+                String k = idKey(rs.getBigDecimal("TMB_TM_KEIYAKUJIKAN_ID"));
+                KeiyakuNoInfo info = new KeiyakuNoInfo(
+                        rs.getString("TKA_KEIYAKU_NO"),
+                        rs.getBigDecimal("TKA_TK_KEIYAKU_ID"),
+                        rs.getString("TKA_JOTAI"));
+                result.computeIfAbsent(k, ignored -> new ArrayList<>()).add(info);
+            });
+        }
+        return result;
+    }
+
+    private List<Mcm2001uRowDto> attachKeiyakuInfo(List<Mcm2001uRowDto> baseRows, boolean filterActiveJotai) {
+        if (baseRows == null || baseRows.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<BigDecimal> keiyakujikanIds = new LinkedHashSet<>();
+        for (Mcm2001uRowDto row : baseRows) {
+            if (row.getTmKeiyakujikanId() != null) {
+                keiyakujikanIds.add(row.getTmKeiyakujikanId());
+            }
+        }
+        Map<String, List<KeiyakuNoInfo>> keiyakuMap = findKeiyakuNoByKeiyakujikanIds(keiyakujikanIds);
+        List<Mcm2001uRowDto> out = new ArrayList<>(baseRows.size());
+        for (Mcm2001uRowDto base : baseRows) {
+            List<KeiyakuNoInfo> contracts = keiyakuMap.get(idKey(base.getTmKeiyakujikanId()));
+            if (contracts == null || contracts.isEmpty()) {
+                out.add(base);
+                continue;
+            }
+            Set<String> emittedKeys = new HashSet<>();
+            for (KeiyakuNoInfo c : contracts) {
+                if (filterActiveJotai && c.tkaJotai != null
+                        && !"1".equals(c.tkaJotai) && !"2".equals(c.tkaJotai)) {
+                    continue;
+                }
+                String dispNo = (c.tkaJotai == null || "0".equals(c.tkaJotai))
+                        ? null
+                        : (c.tkaKeiyakuNo != null ? c.tkaKeiyakuNo : "------");
+                String dedupKey = (dispNo == null ? "<NULL>" : dispNo) + "|"
+                        + (c.tkaTkKeiyakuId == null ? "<NULL>" : idKey(c.tkaTkKeiyakuId));
+                if (emittedKeys.add(dedupKey)) {
+                    out.add(copyRow(base, dispNo, c.tkaTkKeiyakuId));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Mcm2001uRowDto copyRow(Mcm2001uRowDto base, String tkaKeiyakuNo, BigDecimal tkaTkKeiyakuId) {
+        Mcm2001uRowDto copy = new Mcm2001uRowDto();
+        copy.setCheckbox(base.getCheckbox());
+        copy.setTorihikisakiNk(base.getTorihikisakiNk());
+        copy.setMitsumoriDt(base.getMitsumoriDt());
+        copy.setTmIraiNo(base.getTmIraiNo());
+        copy.setTkaKeiyakuNo(tkaKeiyakuNo);
+        copy.setKeiyakujikantai(base.getKeiyakujikantai());
+        copy.setHosyuhoho(base.getHosyuhoho());
+        copy.setTenkenumu(base.getTenkenumu());
+        copy.setTenkenkanoyobi(base.getTenkenkanoyobi());
+        copy.setYakantaioumu(base.getYakantaioumu());
+        copy.setJotai(base.getJotai());
+        copy.setPlantId(base.getPlantId());
+        copy.setNonyusakiId(base.getNonyusakiId());
+        copy.setNonyusakiCd(base.getNonyusakiCd());
+        copy.setNonyusakiNk(base.getNonyusakiNk());
+        copy.setSupportId(base.getSupportId());
+        copy.setPlantNk(base.getPlantNk());
+        copy.setTmIraiId(base.getTmIraiId());
+        copy.setTmKeiyakujikanId(base.getTmKeiyakujikanId());
+        copy.setTkaTkKeiyakuId(tkaTkKeiyakuId);
+        return copy;
+    }
+
+    private Mcm2001uRowDto mapMitsumoriBaseRow(ResultSet rs) throws SQLException {
         Mcm2001uRowDto row = new Mcm2001uRowDto();
         row.setCheckbox(rs.getInt("CHECKBOX"));
         row.setTorihikisakiNk(rs.getString("TORIHIKISAKI_NK"));
@@ -404,7 +614,6 @@ public class Mcm2001uJdbcRepository {
         java.sql.Timestamp mitsumoriTs = rs.getTimestamp("MITSUMORI_DT");
         row.setMitsumoriDt(mitsumoriTs != null ? mitsumoriTs.toLocalDateTime() : null);
         row.setTmIraiNo(rs.getString("TM_IRAI_NO"));
-        row.setTkaKeiyakuNo(rs.getString("TKA_KEIYAKU_NO"));
         row.setKeiyakujikantai(rs.getString("KEIYAKUJIKANTAI"));
         // 【不具合修正】VB版はDataGridViewComboBoxColumnでコード値→表示文字列に変換していたが、
         //   Java版はコード値をそのまま表示していたため、共通コードマスタと同じ変換を行う。
@@ -421,7 +630,6 @@ public class Mcm2001uJdbcRepository {
         row.setPlantNk(rs.getString("PLANT_NK"));
         row.setTmIraiId(rs.getBigDecimal("TM_IRAI_ID"));
         row.setTmKeiyakujikanId(rs.getBigDecimal("TM_KEIYAKUJIKAN_ID"));
-        row.setTkaTkKeiyakuId(rs.getBigDecimal("TKA_TK_KEIYAKU_ID"));
         return row;
     }
 
@@ -436,41 +644,10 @@ public class Mcm2001uJdbcRepository {
      *   元コード: Me.DaoContainer.Fill(Me.Mcm2001uDataSet, "MCM_TM_MITSUMORI", ... plantId)
      */
     public List<Mcm2001uRowDto> searchMitsumoriByPlantId(BigDecimal plantId) {
-        StringBuilder sql = new StringBuilder();
-        MapSqlParameterSource params = new MapSqlParameterSource();
-        params.addValue("plantId", plantId);
-
-        sql.append("SELECT DISTINCT ");
-        sql.append("  0 AS CHECKBOX, ");
-        sql.append("  CASE ISNULL(TMV.TKA_JOTAI, '0') WHEN '0' THEN NULL ");
-        sql.append("    ELSE ISNULL(TMV.TKA_KEIYAKU_NO, '------') END AS TKA_KEIYAKU_NO, ");
-        sql.append("  TMV.TKA_TK_KEIYAKU_ID, ");
-        sql.append("  TMB.TM_KEIYAKUJIKAN_ID, TMB.KEIYAKUJIKANTAI, TMB.JOTAI, ");
-        sql.append("  TMA.TORIHIKISAKI_NK, TMA.MITSUMORI_DT, TMA.TM_IRAI_ID, ");
-        sql.append("  TMA.TM_IRAI_NO, TMA.HOSYUHOHO, TMA.TENKENUMU, ");
-        sql.append("  TMA.TENKENKANOYOBI, TMA.YAKANTAIOUMU, MAE.PLANT_ID, ");
-        sql.append("  TMA.NONYUSAKI_ID, TMA.NONYUSAKI_CD, TMA.NONYUSAKI_NK, ");
-        sql.append("  TMA.SUPPORT_ID, TMA.PLANT_NK ");
-        sql.append("FROM MCM.MCM_TM_MITSUMORI TMA ");
-        sql.append("  INNER JOIN MCM.MCM_TM_KEIYAKUJIKAN TMB ON TMA.TM_IRAI_ID = TMB.TM_IRAI_ID ");
-        sql.append("  INNER JOIN MCM.MCM_TM_KIKIKOSEI TMC ON TMA.TM_IRAI_ID = TMC.TM_IRAI_ID ");
-        sql.append("  INNER JOIN MCM.MCM_MA_KIKIKOSEI MAE ON TMC.KIKIKOSEI_ID = MAE.KIKIKOSEI_ID ");
-        sql.append("  INNER JOIN MCM.MCM_MA_PLANT MAB ON MAE.PLANT_ID = MAB.PLANT_ID ");
-        sql.append("  LEFT OUTER JOIN MCM.MCM_TM_KEIYAKU_NO_V TMV ");
-        sql.append("    ON TMV.TMB_TM_KEIYAKUJIKAN_ID = TMB.TM_KEIYAKUJIKAN_ID ");
-        sql.append("WHERE TMB.JOTAI IN ('1', '2', '4') ");
-        sql.append("  AND MAE.PLANT_ID = :plantId ");
-        sql.append("  AND ( ");
-        sql.append("    SELECT MIN(CASE SMA.PLANT_ID WHEN ISNULL(SAE.PLANT_ID, 0) THEN 1 ELSE 0 END) ");
-        sql.append("    FROM MCM.MCM_TM_MITSUMORI SMA ");
-        sql.append("      INNER JOIN MCM.MCM_TM_KIKIKOSEI SMC ON SMA.TM_IRAI_ID = SMC.TM_IRAI_ID ");
-        sql.append("      INNER JOIN MCM.MCM_TM_KIKIMEISAI SMD ON SMD.TM_KIKIKOSEI_ID = SMC.TM_KIKIKOSEI_ID ");
-        sql.append("      INNER JOIN MCM.MCM_MA_KIKIMEISAI SAF ON SAF.KIKIMEISAI_ID = SMD.KIKIMEISAI_ID ");
-        sql.append("      LEFT OUTER JOIN MCM.MCM_MA_KIKIKOSEI SAE ON SAE.KIKIKOSEI_ID = SAF.KIKIKOSEI_ID ");
-        sql.append("    WHERE SMC.TM_IRAI_ID = TMC.TM_IRAI_ID) = 1 ");
-        sql.append("ORDER BY TMA.TM_IRAI_NO ASC ");
-
-        return jdbc.query(sql.toString(), params, (rs, rowNum) -> mapMitsumoriRow(rs));
+        if (plantId == null) {
+            return Collections.emptyList();
+        }
+        return executeMitsumoriQuery(null, Collections.singletonList(plantId), true);
     }
 
     // ================================================================

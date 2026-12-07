@@ -23,6 +23,9 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -38,6 +41,8 @@ import java.util.List;
  */
 @Repository
 public class Mcm1001uRepository {
+
+    private static final int IN_CHUNK_SIZE = 1000;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -184,6 +189,9 @@ public class Mcm1001uRepository {
             String nonyusakiCd, String supportId,
             String nonyusakiNk, String plantNk, String etc,
             BigDecimal nonyusakiId) {
+        if (nonyusakiId != null) {
+            return searchPlantsByNonyusakiIds(supportId, plantNk, Collections.singletonList(nonyusakiId));
+        }
 
         StringBuilder sql = new StringBuilder();
         List<Object> params = new ArrayList<>();
@@ -204,11 +212,6 @@ public class Mcm1001uRepository {
         sql.append("INNER JOIN MCM.MCM_MA_NONYUSAKI MAA ");
         sql.append("  ON MAA.NONYUSAKI_ID = MAP.NONYUSAKI_ID ");
         sql.append("WHERE 1 = 1 ");
-
-        if (nonyusakiId != null) {
-            sql.append("  AND MAP.NONYUSAKI_ID = ? ");
-            params.add(nonyusakiId);
-        }
 
         // 【VB版準拠】Oracle と同じ比較（大文字小文字・全角半角・かなを区別）にするため COLLATE Japanese_BIN2。LIKE の [ は文字扱い
         //   納入先コード・サポートIDは VB版（Mcm1001u_MCM_MA_PLANTTableAdapter.xml）と同じく UPPER なし
@@ -255,6 +258,66 @@ public class Mcm1001uRepository {
         sql.append("ORDER BY MAA.NONYUSAKI_CD, MAP.SUPPORT_ID ");
 
         return jdbcTemplate.query(sql.toString(), params.toArray(), new PlantRowMapper());
+    }
+
+    /**
+     * 複数納入先ID一括でプラント一覧を取得する（可視範囲先読み・バッチ取得用）。
+     * nonyusakiIds 自体が納入先側検索条件で絞り込み済みのため、納入先側の重複CHARINDEX条件を省略する。
+     */
+    public List<Mcm1001uPlantDto> searchPlantsByNonyusakiIds(
+            String supportId, String plantNk, Collection<BigDecimal> nonyusakiIds) {
+        if (nonyusakiIds == null || nonyusakiIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<BigDecimal> distinctIds = new ArrayList<>(new LinkedHashSet<>(nonyusakiIds));
+        distinctIds.removeIf(java.util.Objects::isNull);
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Mcm1001uPlantDto> result = new ArrayList<>();
+        PlantRowMapper mapper = new PlantRowMapper();
+        for (int from = 0; from < distinctIds.size(); from += IN_CHUNK_SIZE) {
+            List<BigDecimal> sub = distinctIds.subList(from, Math.min(from + IN_CHUNK_SIZE, distinctIds.size()));
+            StringBuilder sql = new StringBuilder();
+            List<Object> params = new ArrayList<>(sub.size() + 2);
+
+            sql.append("SELECT ");
+            sql.append("  MAP.PLANT_ID, ");
+            sql.append("  MAP.NONYUSAKI_ID, ");
+            sql.append("  MAP.SUPPORT_ID, ");
+            sql.append("  MAP.PLANT_NK, ");
+            sql.append("  CONVERT(VARCHAR(10), MAP.NONYU_DT, 111) AS NONYU_DT, ");
+            sql.append("  CONVERT(VARCHAR(10), MAP.HOSYUSYUSOKU_DT, 111) AS HOSYUSYUSOKU_DT, ");
+            sql.append("  MAP.SYSTEMKADOYOUBI, ");
+            sql.append("  MAP.SYSTEMKADONISSU, ");
+            sql.append("  MAP.SYSTEMKADOJIKAN, ");
+            sql.append("  MAA.NONYUSAKI_CD, ");
+            sql.append("  MAA.NONYUSAKI_NK ");
+            sql.append("FROM MCM.MCM_MA_PLANT MAP ");
+            sql.append("INNER JOIN MCM.MCM_MA_NONYUSAKI MAA ");
+            sql.append("  ON MAA.NONYUSAKI_ID = MAP.NONYUSAKI_ID ");
+            sql.append("WHERE MAP.NONYUSAKI_ID IN (");
+            for (int i = 0; i < sub.size(); i++) {
+                if (i > 0) sql.append(", ");
+                sql.append("?");
+                params.add(sub.get(i));
+            }
+            sql.append(") ");
+
+            if (isNotEmpty(supportId)) {
+                sql.append("  AND MAP.SUPPORT_ID COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE ? ");
+                params.add(supportId);
+            }
+            if (isNotEmpty(plantNk)) {
+                sql.append("  AND UPPER(MAP.PLANT_NK) COLLATE ").append(SearchSqlUtils.BIN).append(" LIKE UPPER(?) ");
+                params.add(plantNk);
+            }
+            sql.append("ORDER BY MAA.NONYUSAKI_CD, MAP.SUPPORT_ID ");
+
+            result.addAll(jdbcTemplate.query(sql.toString(), params.toArray(), mapper));
+        }
+        return result;
     }
 
     // ========================================================
