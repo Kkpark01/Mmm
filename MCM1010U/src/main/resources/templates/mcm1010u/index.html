@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<!--
+  【変換元】Mcm1010uScreen.designer.vb - MCM1010U 店舗直契約・解約
+  【作成者】M.Ohsuka (2010/02/08)
+  ※ MCM1009U と同一構造。グリッドに「管理事業所名」列が追加される点のみ相違。
+
+  元コード: WinForms CPTextBox / CPCheckBox / CPButton + CPDataGridView
+  変換後:   Thymeleaf テンプレート + HTML <table>
+
+  【方針】
+    ・画面の機能・コントロール配置・ラベル文言・列順序は VB版に準拠する。
+    ・配色／フォント／カード化などの視覚表現は Web版の他画面
+      （MCM1003U / MCM0010U / MCM0001U）に準拠し統一する。
+
+  【VB Designer 座標（配置の根拠）】
+    TorihikisakiCdTextBox   (95,  5) W84    TabIndex=0
+    TorihikisakimeiTextBox  (426, 5) W251   TabIndex=1
+    NONYUSAKI_CDTextBox     (95, 28) W110   TabIndex=2
+    NONYUSAKI_NKTextBox     (426,28) W251   TabIndex=3
+    SUPPORT_IDTextBox       (95, 51) W67    TabIndex=4
+    PLANT_NKTextBox         (426,51) W251   TabIndex=5
+    JOTAI_MITSUMORICheckBox (95, 72) Checked=True  TabIndex=6
+    JOTAI_KEIYAKUCheckBox   (168,72) Checked=True  TabIndex=7
+    JOTAI_KAIYAKUCheckBox   (236,72) Checked=False TabIndex=8
+    JOTAI_HAKICheckBox      (305,72) Checked=False TabIndex=9
+    SEARCHButton            (1170,70) W75   TabIndex=10  ※右端配置
+    CpLabel18               (1, 98) W1246 H1          ※区切り線
+    CpLabel1                (3,106) "<< 取引先 >>"
+    MCM_1003_VDataGridView  (0,121) W1243 H769 TabIndex=11
+    Me.AcceptButton = "SEARCHButton"                   ※Enterで検索
+    ※検索エリアの座標・タブ順は MCM1009U と完全に同一
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/default}">
+<head>
+    <title>店舗直契約・解約（MCM1010U）</title>
+    <link rel="stylesheet" th:href="@{/css/mcm1010u.css}"/>
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/>
+    <script defer th:src="@{/js/mcm-notifications.js(v=20260910)}"></script>
+    <!-- グリッド操作（列幅・行高の調整、列固定、並び替え、行選択・セル選択）。業務処理は含まない -->
+    <script defer th:src="@{/js/mcm1010u.js}"></script>
+</head>
+<body>
+<div layout:fragment="content" class="mcm1010u-screen"
+     th:attr="data-tab-id=${tabId},data-is-return=${isReturn},data-resolve-tab-id=${resolveTabId}">
+    <script th:if="${resolveTabId}">
+        (function () {
+            try {
+                var tid = sessionStorage.getItem('mcm1010u.tabId');
+                if (tid) {
+                    window.location.replace('/mcm1010u/re-search?tabId=' + encodeURIComponent(tid));
+                    return;
+                }
+            } catch (e) { /* ignore */ }
+            window.location.replace('/mcm1010u');
+        })();
+    </script>
+
+    <!-- ================================================================ -->
+    <!-- ヘッダー（MCM0001U / MCM1003U と統一）                            -->
+    <!-- VB: CPBaseForm のヘッダー（画面名＋画面ID）と「閉じる」ボタン        -->
+    <!-- ================================================================ -->
+    <header class="header">
+        <div class="header-left"></div>
+        <div class="header-center">
+            <h1>店舗直契約・解約（MCM1010U）</h1>
+        </div>
+        <div class="header-right">
+            <!-- 機密区分表示（赤文字）（共通仕様1.1章） -->
+            <span class="confidential-mark">Confidential(秘)</span>
+            <!-- ログインユーザー表示：担当者名（ログインID）。値は BaseController.setCommonAttributes が設定 -->
+            <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+            <a th:href="@{/menu}" class="btn-close">閉じる</a>
+        </div>
+    </header>
+
+    <div class="main-content">
+
+        <!-- メッセージ表示エリア（完了／業務エラー／システムエラー） -->
+        <th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+
+        <!-- ============================================================ -->
+        <!-- 検索条件エリア（VB座標ベースの2列レイアウト）                    -->
+        <!-- ============================================================ -->
+        <!-- data-mcm-ignore-dirty: 検索条件の入力は未保存データではないため、離脱確認（common.js）の対象外とする -->
+        <form th:action="@{/mcm1010u/search}" th:object="${form}" method="post" class="search-area" data-mcm-ignore-dirty>
+            <input type="hidden" name="tabId" id="mcm1010uTabIdInput" th:value="${tabId}"/>
+
+            <!--
+              [VB準拠] VB版の検索条件テキストボックスは MaxLength 未指定（CPTextBox 側も既定値のまま）のため、
+                       Web版も maxlength による入力文字数制限は設けない。
+            -->
+            <!-- Row 1: 取引先コード (X:95,Y:5) / 取引先名 (X:426,Y:5) -->
+            <div class="search-row">
+                <div class="col-left">
+                    <label for="torihikisakiCd">取引先コード</label>
+                    <input type="text" id="torihikisakiCd" th:field="*{torihikisakiCd}"
+                           class="input-torihikisaki-cd" tabindex="1"/>
+                </div>
+                <div class="col-right">
+                    <label for="torihikisakiNk">取引先名</label>
+                    <input type="text" id="torihikisakiNk" th:field="*{torihikisakiNk}"
+                           class="input-name" tabindex="2"/>
+                </div>
+            </div>
+
+            <!-- Row 2: 納入先コード (X:95,Y:28) / 納入先名 (X:426,Y:28) -->
+            <div class="search-row">
+                <div class="col-left">
+                    <label for="nonyusakiCd">納入先コード</label>
+                    <input type="text" id="nonyusakiCd" th:field="*{nonyusakiCd}"
+                           class="input-nonyusaki-cd" tabindex="3"/>
+                </div>
+                <div class="col-right">
+                    <!-- VB ラベル文言をそのまま使用: NONYUSAKI_NKLabel.Text -->
+                    <label for="nonyusakiNk">納入先名(旧名・カナなど)</label>
+                    <input type="text" id="nonyusakiNk" th:field="*{nonyusakiNk}"
+                           class="input-name" tabindex="4"/>
+                </div>
+            </div>
+
+            <!-- Row 3: サポートID (X:95,Y:51) / プラント名 (X:426,Y:51) -->
+            <div class="search-row">
+                <div class="col-left">
+                    <label for="supportId">サポートID</label>
+                    <input type="text" id="supportId" th:field="*{supportId}"
+                           class="input-support-id" tabindex="5"/>
+                </div>
+                <div class="col-right">
+                    <label for="plantNk">プラント名</label>
+                    <input type="text" id="plantNk" th:field="*{plantNk}"
+                           class="input-name" tabindex="6"/>
+                </div>
+            </div>
+
+            <!-- Row 4: 状態 (X:95,Y:72) / 検索ボタン (X:1170,Y:70 右端) -->
+            <!--
+              VB初期値: 見積=True / 契約=True / 解約=False / 破棄=False
+                        （Mcm1010uForm のフィールド初期値と一致）
+            -->
+            <div class="search-row search-row-jotai">
+                <div class="col-left col-jotai-group">
+                    <label>状態</label>
+                    <label class="cb-label">
+                        <input type="checkbox" th:field="*{jotaiMitsumori}" tabindex="7"/> 見積
+                    </label>
+                    <label class="cb-label">
+                        <input type="checkbox" th:field="*{jotaiKeiyaku}" tabindex="8"/> 契約
+                    </label>
+                    <label class="cb-label">
+                        <input type="checkbox" th:field="*{jotaiKaiyaku}" tabindex="9"/> 解約
+                    </label>
+                    <label class="cb-label">
+                        <input type="checkbox" th:field="*{jotaiHaki}" tabindex="10"/> 破棄
+                    </label>
+                </div>
+                <!-- VB: SEARCHButton は X:1170（画面右端）に単独配置 -->
+                <div class="button-row search-button-row">
+                    <button type="submit" class="btn-search" tabindex="11">検索</button>
+                </div>
+            </div>
+        </form>
+
+        <!-- 区切り線（VB: CpLabel18 Y:98 H:1） -->
+        <hr class="separator-line"/>
+
+        <!-- セクションラベル（VB: CpLabel1 Y:106） -->
+        <p class="section-label">&lt;&lt; 取引先 &gt;&gt;</p>
+
+        <!--
+          [VB準拠] VB版には検索件数の表示がなく、セクションラベル直下(Y:121)に
+          グリッドが配置されるため、検索件数行は表示しない（MCM1009Uと統一）。
+        -->
+
+        <!-- ============================================================ -->
+        <!-- データ一覧（VB: MCM_1003_VDataGridView Y:121 H:769）           -->
+        <!--   可視18列 / 非表示13列。列順序は Columns.AddRange の順に準拠。 -->
+        <!--   0件時もグリッド枠と見出しを保持する（VB DataGridViewと同じ）  -->
+        <!--   列幅は VB Designer の Width 値（未指定列は既定100）を colgroup で固定する。 -->
+        <!-- ============================================================ -->
+        <div class="table-card">
+            <div class="table-container">
+                <!-- data-frozen-cols：▶（行番号）・状態・依頼NO の3列（VB版の Frozen 列）を横スクロール時に固定する／
+                     data-no-fill：列幅を画面幅に合わせて広げない（共通仕様5.8.1章） -->
+                <table class="data-grid" id="mcm1010uGrid" data-frozen-cols="3" data-no-fill>
+                    <colgroup>
+                        <col style="width:46px">  <!-- 行ヘッダー -->
+                        <col style="width:55px">  <!-- 状態 -->
+                        <col style="width:100px"> <!-- 依頼NO -->
+                        <col style="width:55px">  <!-- 時間 -->
+                        <col style="width:55px">  <!-- 承認 -->
+                        <col style="width:100px"> <!-- 契約NO -->
+                        <col style="width:55px">  <!-- 不正 -->
+                        <col style="width:120px"> <!-- 管理事業所名 -->
+                        <col style="width:150px"> <!-- 取引先名 -->
+                        <col style="width:90px">  <!-- 契約日 -->
+                        <col style="width:90px">  <!-- 解約日 -->
+                        <col style="width:100px"> <!-- 納入先コード -->
+                        <col style="width:150px"> <!-- 納入先名 -->
+                        <col style="width:150px"> <!-- 旧納入先名 -->
+                        <col style="width:150px"> <!-- 納入先工場名 -->
+                        <col style="width:100px"> <!-- サポートID -->
+                        <col style="width:150px"> <!-- プラント名 -->
+                        <col style="width:40px" th:if="${hasUpdateAuth}">
+                        <col style="width:40px" th:if="${hasUpdateAuth}">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <!--
+                              列見出しクリックによる並び替え（共通仕様9.1章）：▶（行番号）列と
+                              契約作成／契約破棄のリンク列（VB版で SortMode 未指定＝並び替え不可）以外を対象とする。
+                            -->
+                            <th class="row-head" aria-label="行番号"><div class="row-head-inner"></div></th>
+                            <th class="col-jotai sortable" data-sort-key="jotai">状態<span class="sort-indicator"></span></th>
+                            <th class="col-irai-no sortable" data-sort-key="tmIraiNo">依頼NO<span class="sort-indicator"></span></th>
+                            <!-- VB: MITSUMORI_DT(依頼日) は Visible=False のため表示しない -->
+                            <th class="col-jikantai sortable" data-sort-key="keiyakujikantai" data-sort-type="number">時間<span class="sort-indicator"></span></th>
+                            <th class="col-shonin sortable" data-sort-key="shoninjotai">承認<span class="sort-indicator"></span></th>
+                            <th class="col-keiyaku-no sortable" data-sort-key="keiyakuNo">契約NO<span class="sort-indicator"></span></th>
+                            <th class="col-fusei sortable" data-sort-key="fusei">不正<span class="sort-indicator"></span></th>
+                            <!--
+                              MCM1010U固有列。VB: MEISHO4_NK HeaderText="管理事業所名" W120
+                              直前の JIGYOSHO_CD（事業所コード）は Visible=False のため表示しない。
+                            -->
+                            <th class="col-jigyosho sortable" data-sort-key="meisho4Nk">管理事業所名<span class="sort-indicator"></span></th>
+                            <th class="col-torihikisaki sortable" data-sort-key="torihikisakiNk">取引先名<span class="sort-indicator"></span></th>
+                            <th class="col-keiyaku-dt sortable" data-sort-key="keiyakuDt" data-sort-type="date">契約日<span class="sort-indicator"></span></th>
+                            <th class="col-kaiyaku-dt sortable" data-sort-key="kaiyakuDt" data-sort-type="date">解約日<span class="sort-indicator"></span></th>
+                            <th class="col-nonyusaki-cd sortable" data-sort-key="nonyusakiCd">納入先コード<span class="sort-indicator"></span></th>
+                            <th class="col-nonyusaki sortable" data-sort-key="nonyusakiNk">納入先名<span class="sort-indicator"></span></th>
+                            <th class="col-kyu-nonyusaki sortable" data-sort-key="kyunonyusakiNk">旧納入先名<span class="sort-indicator"></span></th>
+                            <th class="col-nonyusaki-kojo sortable" data-sort-key="nonyusakikojoNk">納入先工場名<span class="sort-indicator"></span></th>
+                            <th class="col-support-id sortable" data-sort-key="supportId">サポートID<span class="sort-indicator"></span></th>
+                            <th class="col-plant sortable" data-sort-key="plantNk">プラント名<span class="sort-indicator"></span></th>
+                            <!--
+                              VB: KEIYAKU_KEIYAKU / KEIYAKU_DEL は
+                                  いずれも HeaderText="契約"（W40）。
+                                  セルの値（契約／破棄）で用途を識別する。
+                              権限: MCM1005U の更新権限がある場合のみ Visible=True
+                            -->
+                            <th th:if="${hasUpdateAuth}" class="col-link">契約</th>
+                            <th th:if="${hasUpdateAuth}" class="col-link">契約</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row, rowStat : ${rows}" class="result-row" aria-selected="false">
+                            <!-- VB DataGridView の行ヘッダーに相当（行選択時の▶＋行番号。行番号は並び替え後に振り直す） -->
+                            <td class="row-head"><div class="row-head-inner"><span class="row-pointer" aria-hidden="true">▶</span><span class="row-number" th:text="${rowStat.count}"></span></div></td>
+                            <td th:text="${row.jotai}"></td>
+
+                            <!-- 依頼NO → MCM1004U（需要家契約一覧） -->
+                            <td>
+                                <a th:if="${row.tmIraiNo != null and !#strings.isEmpty(#strings.trim(row.tmIraiNo))}" class="grid-link"
+                                   th:attr="data-visit-key=${'irai:' + row.tmKeiyakujikanId}"
+                                   th:href="@{/mcm1010u/forward/mcm1004u(tmKeiyakujikanId=${row.tmKeiyakujikanId},tabId=${tabId})}"
+                                   th:text="${row.tmIraiNo}"></a>
+                            </td>
+
+                            <!-- 時間：ユーザー指示で右寄せ（VB版の列設定は既定の MiddleLeft） -->
+                            <td th:text="${row.keiyakujikantai}" style="text-align:right"></td>
+                            <td th:text="${row.shoninjotai}"></td>
+
+                            <!-- 契約NO → MCM1005U（需要家契約管理） -->
+                            <td>
+                                <a th:if="${row.keiyakuNo != null and !#strings.isEmpty(#strings.trim(row.keiyakuNo))}" class="grid-link"
+                                   th:attr="data-visit-key=${'keiyaku:' + row.tkKeiyakuId + ':' + row.tmKeiyakujikanId}"
+                                   th:href="@{/mcm1010u/forward/mcm1005u(
+                                       tkKeiyakuId=${row.tkKeiyakuId},
+                                       tmKeiyakujikanId=${row.tmKeiyakujikanId},
+                                       torihikisakiId=${row.torihikisakiId},
+                                       torihikisakiCd=${row.torihikisakiCd},
+                                       torihikisakiNk=${row.torihikisakiNk},
+                                       nonyusakiCd=${row.nonyusakiCd},
+                                       nonyusakiNk=${row.nonyusakiNk},
+                                       supportId=${row.supportId},
+                                       plantNk=${row.plantNk},
+                                       plantId=${row.plantId},
+                                       tabId=${tabId})}"
+                                   th:text="${row.keiyakuNo}"></a>
+                            </td>
+
+                            <td th:text="${row.fusei}"></td>
+                            <td th:text="${row.meisho4Nk}"></td>
+                            <td th:text="${row.torihikisakiNk}"></td>
+                            <td th:text="${row.keiyakuDt != null} ? ${#temporals.format(row.keiyakuDt, 'yyyy/MM/dd')} : ''"></td>
+                            <td th:text="${row.kaiyakuDt != null} ? ${#temporals.format(row.kaiyakuDt, 'yyyy/MM/dd')} : ''"></td>
+                            <td th:text="${row.nonyusakiCd}"></td>
+                            <td th:text="${row.nonyusakiNk}"></td>
+                            <td th:text="${row.kyunonyusakiNk}"></td>
+                            <td th:text="${row.nonyusakikojoNk}"></td>
+                            <td th:text="${row.supportId}"></td>
+                            <td th:text="${row.plantNk}"></td>
+
+                            <!-- 契約作成 → MCM1006U1（需要家契約照会・機器設定） -->
+                            <td th:if="${hasUpdateAuth}" class="col-link">
+                                <a th:if="${row.keiyakuKeiyaku != null and !#strings.isEmpty(#strings.trim(row.keiyakuKeiyaku))}" class="grid-link"
+                                   th:attr="data-visit-key=${'create:' + row.tmKeiyakujikanId}"
+                                   th:href="@{/mcm1010u/forward/mcm1006u1(
+                                       tmKeiyakujikanId=${row.tmKeiyakujikanId},
+                                       torihikisakiId=${row.torihikisakiId},
+                                       torihikisakiCd=${row.torihikisakiCd},
+                                       torihikisakiNk=${row.torihikisakiNk},
+                                       nonyusakiCd=${row.nonyusakiCd},
+                                       nonyusakiNk=${row.nonyusakiNk},
+                                       supportId=${row.supportId},
+                                       plantNk=${row.plantNk},
+                                       plantId=${row.plantId},
+                                       tabId=${tabId})}"
+                                   th:text="${row.keiyakuKeiyaku}"></a>
+                            </td>
+
+                            <!--
+                              契約破棄:
+                                VB は CellContentClick で ConfirmMessage(MSG_0066) 後に更新。
+                                Web版は更新系のため POST + CSRF（hidden は _csrf を自動付与）。
+                                【通番330】data-mcm-no-progress を付与し、確認キャンセル時に common.js の処理中オーバーレイが
+                                残留しないようにする（OK 確定時のみ showProgress() を呼んで送信する）。
+                            -->
+                            <td th:if="${hasUpdateAuth}" class="col-link">
+                                <form th:if="${row.keiyakuDel != null and !#strings.isEmpty(#strings.trim(row.keiyakuDel))}" class="link-form"
+                                      th:action="@{/mcm1010u/cancel-contract}" method="post"
+                                      data-mcm-no-progress
+                                      onsubmit="return mcmConfirmCancel(event, this);">
+                                    <input type="hidden" name="tkKeiyakuId" th:value="${row.tkKeiyakuId}"/>
+                                    <input type="hidden" name="tmKeiyakujikanId" th:value="${row.tmKeiyakujikanId}"/>
+                                    <!-- 【VB準拠】排他キー（検索時の LASTUPDATE_DT）。VB: TableAdapter.Update の Original_LASTUPDATE_DT -->
+                                    <input type="hidden" name="tkLastupdateDt" th:value="${row.tkLockKey}"/>
+                                    <input type="hidden" name="tmLastupdateDt" th:value="${row.tmLockKey}"/>
+                                    <input type="hidden" name="tabId" class="mcm1010u-tab-id-input" th:value="${tabId}"/>
+                                    <button type="submit" class="btn-link-del" th:text="${row.keiyakuDel}"></button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        /*
+         * 契約破棄の確認ダイアログと二重送信防止（通番330）。
+         * 【変換元】CPMessageConstant.MSG_0066「契約を破棄します。よろしいですか？」
+         * data-mcm-no-progress と組み合わせ、キャンセル時に処理中オーバーレイが残留しないようにする。
+         */
+        function mcmConfirmCancel(event, formEl) {
+            if (event && typeof event.preventDefault === 'function') {
+                event.preventDefault();
+            }
+            if (!formEl || formEl.getAttribute('data-submitting') === '1') {
+                return false;
+            }
+            function doSubmit() {
+                formEl.setAttribute('data-submitting', '1');
+                var btn = formEl.querySelector('button[type="submit"]');
+                if (btn) { btn.disabled = true; }
+                if (typeof window.mcm1010uSaveSortBeforeReload === 'function') {
+                    window.mcm1010uSaveSortBeforeReload();
+                }
+                if (window.McmCommon && typeof window.McmCommon.showProgress === 'function') {
+                    window.McmCommon.showProgress();
+                }
+                formEl.submit();
+            }
+            if (window.McmNotifications && typeof window.McmNotifications.confirm === 'function') {
+                window.McmNotifications.confirm('契約を破棄します。よろしいですか？').then(function (ok) {
+                    if (ok) { doSubmit(); }
+                });
+            } else if (window.confirm('契約を破棄します。よろしいですか？')) {
+                doSubmit();
+            }
+            return false;
+        }
+    </script>
+</div>
+</body>
+</html>
