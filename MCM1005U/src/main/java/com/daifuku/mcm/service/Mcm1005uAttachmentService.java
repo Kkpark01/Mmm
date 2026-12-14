@@ -38,8 +38,13 @@ public class Mcm1005uAttachmentService {
             throw new McmBusinessException("現在の状態では削除できません。");
         contracts.checkAttachmentEditable(contract, row.getTkKikanId());
         Path target;
-        try { target = file(row); }
+        try { target = resolvePathForDelete(row); }
         catch (IOException ex) { throw new McmBusinessException("添付ファイルを確認できません。管理者に確認してください。"); }
+        if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+            // 【VB準拠 通番1426】実ファイルが存在しない場合でもDB上の添付レコードは削除する
+            contracts.deleteTenpu(attachmentId, contractId, user);
+            return;
+        }
         Path backup;
         try { backup = Files.createTempFile(target.getParent(), ".mcm-delete-", ".bak"); }
         catch (IOException ex) { throw new McmBusinessException("添付ファイルを削除できませんでした。保存先の権限を確認してください。"); }
@@ -171,6 +176,29 @@ public class Mcm1005uAttachmentService {
         Path path = Paths.get(row.getDirectory()).toAbsolutePath().normalize();
         if (!path.startsWith(root) || !Files.isRegularFile(path) || !path.toRealPath().startsWith(root))
             throw new InputCheckException("添付資料の保存先を確認してください。");
+        return path;
+    }
+
+    private Path resolvePathForDelete(McmTkTenpuEntity row) throws IOException {
+        Path rawRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
+        Path root = Files.exists(rawRoot) ? rawRoot.toRealPath() : rawRoot;
+        if (row.getDirectory() == null || row.getDirectory().isBlank()) {
+            throw new InputCheckException("添付資料の保存先を確認してください。");
+        }
+        Path path = Paths.get(row.getDirectory()).toAbsolutePath().normalize();
+        if (!path.startsWith(root)) {
+            throw new InputCheckException("添付資料の保存先を確認してください。");
+        }
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isRegularFile(path) || !path.toRealPath().startsWith(root)) {
+                throw new InputCheckException("添付資料の保存先を確認してください。");
+            }
+        } else {
+            Path parent = path.getParent();
+            if (parent != null && Files.exists(parent) && !parent.toRealPath().startsWith(root)) {
+                throw new InputCheckException("添付資料の保存先を確認してください。");
+            }
+        }
         return path;
     }
 

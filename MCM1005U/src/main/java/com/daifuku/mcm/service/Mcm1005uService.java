@@ -147,14 +147,8 @@ public class Mcm1005uService {
     private String applicationStartDate = "2009-05-01";
 
     public int initialPeriodIndex(List<McmTkKikanEntity> periods) {
-        int selected = Math.max(0, periods.size() - 1);
-        var today = java.time.LocalDate.now();
-        for (int i = 0; i < periods.size(); i++) {
-            var p = periods.get(i);
-            if (p.getYukoFlg() != null && p.getYukoFlg().signum() == 0 && p.getKaisiDt() != null && p.getSyuryoDt() != null
-                    && !today.isBefore(p.getKaisiDt().toLocalDate()) && !today.isAfter(p.getSyuryoDt().toLocalDate().plusDays(1))) selected = i;
-        }
-        return selected;
+        // 【VB準拠 通番309】VB実挙動（ループ内SelectTabでSelectedIndexChangedが上書き）どおり最後の期間タブを選択する
+        return Math.max(0, periods.size() - 1);
     }
 
     public String periodLabel(McmTkKikanEntity period, List<McmTkTenpuEntity> files) {
@@ -261,7 +255,7 @@ public class Mcm1005uService {
             period.setTkKikanId(actualPeriodId); period.setTkKeiyakuId(contract.getTkKeiyakuId());
             repository.insertKikan(period, user);
             var payment = new McmTkSiharaiEntity(); payment.setTkSiharaiId(repository.getMaxSiharaiId().add(BigDecimal.ONE));
-            payment.setTkKikanId(actualPeriodId); payment.setKaisu(BigDecimal.ZERO); repository.insertSiharai(payment, user);
+            payment.setTkKikanId(actualPeriodId); payment.setKaisu(null); repository.insertSiharai(payment, user);
             selection.getKoseiRows().forEach(r -> r.setCheckFlgOld(0)); selection.getMeisaiRows().forEach(r -> r.setCheckFlgOld(0));
             selection.getKotaiRows().forEach(r -> r.setCheckFlgOld(0)); selection.getTankaRows().forEach(r -> r.setCheckFlgOld(0));
             selection.setTankaDelRows(new ArrayList<>());
@@ -270,7 +264,7 @@ public class Mcm1005uService {
             actualPeriodId = applyMcm1006uResult(selection, user);
             if (repository.lockSiharai(actualPeriodId) == null) {
                 var payment = new McmTkSiharaiEntity(); payment.setTkSiharaiId(repository.getMaxSiharaiId().add(BigDecimal.ONE));
-                payment.setTkKikanId(actualPeriodId); payment.setKaisu(BigDecimal.ZERO); repository.insertSiharai(payment, user);
+                payment.setTkKikanId(actualPeriodId); payment.setKaisu(null); repository.insertSiharai(payment, user);
             }
         }
         if (fresh || (draft.periodId() != null && draft.periodId().signum() < 0)) {
@@ -442,7 +436,7 @@ public class Mcm1005uService {
                 entry.put("tenken", previewInspections(result, period.getTkKikanId(), separate ? List.of() : loadTenkenList(period.getTkKikanId())));
                 var payment = separate ? new McmTkSiharaiEntity() : loadSiharai(period.getTkKikanId());
                 if (payment == null) payment = new McmTkSiharaiEntity();
-                if (payment.getTkSiharaiId() == null) { payment.setTkSiharaiId(BigDecimal.ONE.negate()); payment.setTkKikanId(period.getTkKikanId()); payment.setKaisu(BigDecimal.ZERO); }
+                if (payment.getTkSiharaiId() == null) { payment.setTkSiharaiId(BigDecimal.ONE.negate()); payment.setTkKikanId(period.getTkKikanId()); payment.setKaisu(null); }
                 entry.put("siharai", payment); entry.put("tenpu", separate ? List.of() : loadTenpuList(period.getTkKikanId()));
             } else {
                 entry.put("kiki", loadKikiList(period.getTkKikanId())); entry.put("tenken", loadTenkenList(period.getTkKikanId()));
@@ -544,11 +538,17 @@ public class Mcm1005uService {
         row.setKikihinmeiNk(source.getOyakikihinmeiNk()); row.setKikikatashiki(source.getOyakikikatashiki());
         row.setKikikoseiNk(selection.getKoseiRows().stream().filter(k -> sameId(k.getKikikoseiId(), source.getKikikoseiId()))
                 .map(Mcm1006uForm.KoseiRowForm::getKikikoseiNk).filter(java.util.Objects::nonNull).findFirst().orElse(""));
-        row.setTenkenkaisu(BigDecimal.ZERO); row.setTenkenkanoyobi(""); row.setYakantaioumu("");
+        row.setTenkenkaisu(null); row.setTenkenkanoyobi(null); row.setYakantaioumu(null);
         if (!selection.getTmKikanIds().isEmpty() && source.getTmKikikoseiId() != null) {
             var settings = repository.findQuoteInspection(selection.getTmKikanIds().get(0), source.getTmKikikoseiId(), source.getOyakikibunruiCd());
-            if (settings.size() == 1) { var values = settings.get(0); row.setTenkenkaisu(reportNumber(values.get("TENKENKAISU")));
-                row.setTenkenkanoyobi(str(values.get("TENKENKANOYOBI"))); row.setYakantaioumu(str(values.get("YAKANTAIOUMU"))); }
+            if (settings.size() == 1) {
+                var values = settings.get(0);
+                row.setTenkenkaisu(reportNumber(values.get("TENKENKAISU")));
+                String yobi = str(values.get("TENKENKANOYOBI"));
+                row.setTenkenkanoyobi(yobi.isEmpty() ? null : yobi);
+                String yakan = str(values.get("YAKANTAIOUMU"));
+                row.setYakantaioumu(yakan.isEmpty() ? null : yakan);
+            }
         }
         return row;
     }
@@ -983,16 +983,21 @@ public class Mcm1005uService {
             McmTkKikanEntity periodBefore = periodsBefore.stream().filter(p -> sameId(p.getTkKikanId(), period.getTkKikanId()))
                     .findFirst().orElseThrow(Mcm1005uService::conflict);
             checkVersion(input.getLastupdateDt(), period.getLastupdateDt());
-            if (!editablePeriodIds.contains(period.getTkKikanId())) continue;
-            // 期間は機器選定で確定済み。通常登録で金額・履歴と独立して書き換えない。
-            validateContractHours(input.getKeiyakujikantai());
-            validateMaxBytesIfChanged("備考", input.getBiko(), periodBefore.getBiko(), 4000);
-            period.setBiko(input.getBiko()); period.setKeiyakujikantai(input.getKeiyakujikantai());
-            // 親契約の契約NOとは別の、期間ごとの契約NO。未送信時は既存値を保持する。
+            // 【VB準拠 通番311】期間の契約NOは最新以外・過去・承認済み期間でも編集・保存可能
             if (input.getKeiyakuNo() != null) {
                 validateMaxBytesIfChanged("契約番号", input.getKeiyakuNo(), periodBefore.getKeiyakuNo(), 50);
                 period.setKeiyakuNo(input.getKeiyakuNo());
             }
+            if (!editablePeriodIds.contains(period.getTkKikanId())) {
+                if (!sameValues(periodBefore, period, Set.of())) {
+                    changedPeriods.add(period);
+                }
+                continue;
+            }
+            // 期間は機器選定で確定済み。通常登録で金額・履歴と独立して書き換えない。
+            validateContractHours(input.getKeiyakujikantai());
+            validateMaxBytesIfChanged("備考", input.getBiko(), periodBefore.getBiko(), 4000);
+            period.setBiko(input.getBiko()); period.setKeiyakujikantai(input.getKeiyakujikantai());
             if (input.getHosyuhoho() != null) {
                 if (!java.util.Set.of("", "F", "S", "C", "H", "I", "T").contains(input.getHosyuhoho())
                         && !java.util.Objects.equals(input.getHosyuhoho(), period.getHosyuhoho()))
@@ -1050,8 +1055,10 @@ public class Mcm1005uService {
                 if (weekday != null && !java.util.Set.of("", "1", "2", "3", "4").contains(weekday) && !java.util.Objects.equals(weekday, stored.getTenkenkanoyobi()))
                     throw new InputCheckException("点検の可能曜日を一覧から選択してください。");
                 McmTkTenkenEntity storedBefore = copyBean(stored, McmTkTenkenEntity::new);
-                stored.setTenkenkaisu(input.getTenkenkaisu()); stored.setTenkenkanoyobi(weekday);
-                stored.setYakantaioumu(input.getYakantaioumu()); stored.setBiko(input.getBiko()); stored.setTsuki(input.getTsuki());
+                stored.setTenkenkaisu(input.getTenkenkaisu()); stored.setTenkenkanoyobi(weekday == null || weekday.isEmpty() ? null : weekday);
+                String yakan = (storedBefore.getYakantaioumu() == null && "0".equals(input.getYakantaioumu()))
+                        ? null : input.getYakantaioumu();
+                stored.setYakantaioumu(yakan); stored.setBiko(input.getBiko()); stored.setTsuki(input.getTsuki());
                 // Validate only changed selections. Existing retired choices remain displayable.
                 for (BigDecimal company : java.util.Arrays.asList(input.getHoshugaishaId(),input.getYakanhoshugaishaId())) {
                     if (company != null && company.compareTo(BigDecimal.valueOf(-1)) != 0 && !sameId(company,stored.getHoshugaishaId()) && !sameId(company,stored.getYakanhoshugaishaId())
@@ -1456,7 +1463,7 @@ public class Mcm1005uService {
             repository.updateKikan(period, user);
             var payment = new McmTkSiharaiEntity();
             payment.setTkSiharaiId(repository.getMaxSiharaiId().add(BigDecimal.ONE));
-            payment.setTkKikanId(next.getTkKikanId()); payment.setKaisu(BigDecimal.ZERO);
+            payment.setTkKikanId(next.getTkKikanId()); payment.setKaisu(null);
             repository.insertSiharai(payment, user);
             // 新しい期間には選定された内容のみを登録。旧期間の子レコードは変更しない。
             result.getKoseiRows().forEach(r -> r.setCheckFlgOld(0));

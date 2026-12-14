@@ -356,7 +356,7 @@ ORDER BY     TKC.HYOJIJUN, TKD.HYOJIJUN, MAE_HYOJIJUN, MAF_HYOJIJUN
         period.setKeiyakujikantai("0"); period.setHosyuhoho("");
         if (quoteIds == null || quoteIds.isEmpty()) return;
         String placeholders = String.join(",", java.util.Collections.nCopies(quoteIds.size(), "?"));
-        String hours = jdbcTemplate.queryForObject("SELECT MIN(KEIYAKUJIKANTAI) FROM MCM.MCM_TM_KEIYAKUJIKAN WHERE TM_KEIYAKUJIKAN_ID IN (" + placeholders + ")", String.class, quoteIds.toArray());
+        String hours = jdbcTemplate.queryForObject("SELECT MIN(NULLIF(KEIYAKUJIKANTAI, '')) FROM MCM.MCM_TM_KEIYAKUJIKAN WHERE TM_KEIYAKUJIKAN_ID IN (" + placeholders + ")", String.class, quoteIds.toArray());
         period.setKeiyakujikantai(hours == null ? "0" : hours);
         var methods = jdbcTemplate.queryForList("SELECT DISTINCT M.HOSYUHOHO FROM MCM.MCM_TM_KEIYAKUJIKAN K JOIN MCM.MCM_TM_MITSUMORI M ON M.TM_IRAI_ID=K.TM_IRAI_ID WHERE K.TM_KEIYAKUJIKAN_ID IN (" + placeholders + ")", String.class, quoteIds.toArray());
         if (methods.size() == 1 && methods.get(0) != null) period.setHosyuhoho(methods.get(0));

@@ -198,7 +198,7 @@
                         </select>
                         <span class="field-label period-contract-label">契約NO</span>
                         <input type="text" name="kikanKeiyakuNos" class="period-contract-no" maxlength="50" data-label="契約番号"
-                               th:value="${selectedKikan.keiyakuNo}" th:readonly="${!periodEditable}" aria-label="期間の契約NO"/>
+                               th:value="${selectedKikan.keiyakuNo}" th:readonly="${!canUpdate}" aria-label="期間の契約NO"/>
                         </div>
                         <!-- 価格サマリ（ReadOnly） -->
                         
@@ -459,7 +459,7 @@
                     <div class="sub-section-label">≪添付資料≫</div>
                     <div class="tenpu-area-toolbar">
                         <input type="file" class="attachment-file-input" hidden data-mcm-ignore-dirty tabindex="-1" th:name="'attachmentFile_' + ${selectedKikan.tkKikanId}" th:disabled="${!periodEditable or selectedKikan.tkKikanId.signum() < 0}" aria-label="添付ファイル" onchange="uploadAttachment()"/>
-                        <button type="button" class="btn" th:disabled="${!periodEditable or selectedKikan.tkKikanId.signum() < 0}" onclick="chooseAttachment()">ファイル追加</button><button type="button" class="btn" th:disabled="${!canDeleteAttachment or selectedKikan.tkKikanId.signum() &lt; 0}" onclick="deleteSelectedAttachment()">ファイル削除</button>
+                        <button type="button" class="btn" th:disabled="${!periodEditable or selectedKikan.tkKikanId.signum() < 0}" onclick="chooseAttachment()">ファイル追加</button><button type="button" class="btn" th:disabled="${!periodEditable or !canDeleteAttachment or selectedKikan.tkKikanId.signum() &lt; 0}" onclick="deleteSelectedAttachment()">ファイル削除</button>
                     </div>
 <!-- [共通化 B4/B6/B7] 並び替え（ファイル名はリンクの表示文字で比較）、列固定は▶列 -->
 <div class="attachment-scroll"><table class="tenpu-grid" data-grid="tenpu" data-frozen-cols="1" data-no-fill>
