@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>単価精査（MCM1007U）</title>
+<link rel="stylesheet" th:href="@{/css/mcm1007u.css(v=20261125-hover)}"><link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"><script defer th:src="@{/js/mcm-notifications.js(v=20260910)}"></script>
+<!-- ブラウザの入力履歴（オートコンプリート）の候補を出さない（全画面共通。この画面は common.js を読み込まないため直接読み込む） -->
+<script th:src="@{/js/mcm-autocomplete-off.js(v=20261027)}"></script>
+<!-- グリッド先頭列の「▶＋行番号」の配置（一部共通5章。この画面は common.js を読み込まないため直接読み込む） -->
+<script th:src="@{/js/mcm-rowhead.js(v=20261027)}"></script></head>
+<body class="mcm1007u-screen">
+<!-- 画面見出し帯（共通仕様1.1章／MCM0019U準拠）：左右の領域を同じ幅にして画面名を中央に置く -->
+<header class="header">
+<div class="header-left"></div>
+<div class="header-center"><h1>単価精査（MCM1007U）</h1></div>
+<div class="header-right">
+<!-- 機密区分表示（赤文字） -->
+<span class="confidential-mark">Confidential(秘)</span>
+<!-- ログインユーザー表示：担当者名（ログインID）。値は BaseController.setCommonAttributes が設定する -->
+<span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+<a id="closeButton" class="btn-close" th:href="@{/mcm1004u}">閉じる</a>
+</div>
+</header>
+<main>
+<th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+<div class="header-scroll"><div class="header-area">
+<label for="supplier" style="left:8px;top:7px">取引先名</label><input id="supplier" readonly tabindex="-1" th:value="${header?.torihikisakiNk}" th:title="${header?.torihikisakiNk}" style="left:100px;top:7px;width:428px">
+<label for="maker" style="left:8px;top:29px">製造メーカー名</label><input id="maker" readonly tabindex="-1" th:value="${header?.seizomakerNk}" th:title="${header?.seizomakerNk}" style="left:100px;top:29px;width:100px">
+<label for="equipment" style="left:579px;top:7px">品名</label><input id="equipment" readonly tabindex="-1" th:value="${header?.atsukaikikiNk}" th:title="${header?.atsukaikikiNk}" style="left:614px;top:7px;width:448px">
+<label for="model" style="left:579px;top:29px">型式</label><input id="model" readonly tabindex="-1" th:value="${header?.katashiki}" th:title="${header?.katashiki}" style="left:614px;top:29px;width:448px">
+<label for="hours" style="left:8px;top:51px">契約時間帯</label><input id="hours" readonly tabindex="-1" th:value="${keiyakujikantai}" style="left:100px;top:51px;width:30px;text-align:right">
+</div></div>
+<div class="grid-heading"><span>≪ 単価一覧 ≫</span></div>
+<div class="table-container">
+<!-- data-frozen-cols：▶・納入先・サポートID・プラント・機器構成名の5列を横スクロール時に固定する（共通仕様5.7章）／data-no-fill：列幅を画面幅に合わせて広げない -->
+<table class="data-grid" id="mcm1007uGrid" aria-label="単価一覧" data-frozen-cols="5" data-no-fill style="width:1160px">
+<colgroup><col style="width:40px"><col style="width:170px"><col style="width:95px"><col style="width:170px"><col style="width:140px"><col style="width:80px"><col style="width:90px"><col style="width:55px"><col style="width:80px"><col style="width:80px"><col style="width:80px"><col style="width:80px"></colgroup>
+<!-- 見出しクリックで並び替え（共通仕様9.1章）。data-sort-type：number=数値（data-value の値で比較）、未指定=文字列 -->
+<thead><tr><th class="row-head" aria-label="行選択"><div class="row-head-inner"></div></th><th class="sortable" data-sort-key="nonyusakiNk">納入先<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="supportId">サポートID<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="plantNk">プラント<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="hyojunKin" data-sort-type="number">標準価格<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="sikiriKin" data-sort-type="number">仕切り価格<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="suryoNm" data-sort-type="number">数量<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="tenkenumu">点検有無<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="mitsumoriDt">見積日<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="kaisiDt">開始日<span class="sort-indicator"></span></th><th class="sortable" data-sort-key="syuryoDt">終了日<span class="sort-indicator"></span></th></tr></thead>
+<tbody><tr th:each="row, rowStat : ${list}" class="result-row">
+<td class="row-head"><div class="row-head-inner"><span class="row-pointer" aria-hidden="true">▶</span><span class="row-number" th:text="${rowStat.count}"></span></div></td>
+<td th:text="${row.nonyusakiNk}" th:title="${row.nonyusakiNk}"></td><td th:text="${row.supportId}"></td><td th:text="${row.plantNk}" th:title="${row.plantNk}"></td><td th:text="${row.kikikoseiNk}" th:title="${row.kikikoseiNk}"></td>
+<td class="cell-right" th:attr="data-value=${row.hyojunKin?.toPlainString()}" th:text="${row.hyojunKin != null ? '¥' + #numbers.formatDecimal(row.hyojunKin,1,'COMMA',0,'POINT') : ''}"></td>
+<td class="cell-right" th:attr="data-value=${row.sikiriKin?.toPlainString()}" th:text="${row.sikiriKin != null ? '¥' + #numbers.formatDecimal(row.sikiriKin,1,'COMMA',0,'POINT') : ''}"></td>
+<td class="cell-right" th:attr="data-value=${row.suryoNm?.toPlainString()}" th:text="${row.suryoNm != null ? row.suryoNm.stripTrailingZeros().toPlainString() : ''}"></td>
+<td class="cell-center" th:text="${row.tenkenumu == '1' ? '点検あり' : (row.tenkenumu == '0' ? '点検なし' : '')}"></td>
+<td th:text="${row.mitsumoriDt != null ? #temporals.format(row.mitsumoriDt,'yyyy/MM/dd') : ''}"></td><td th:text="${row.kaisiDt != null ? #temporals.format(row.kaisiDt,'yyyy/MM/dd') : ''}"></td><td th:text="${row.syuryoDt != null ? #temporals.format(row.syuryoDt,'yyyy/MM/dd') : ''}"></td>
+</tr></tbody></table></div>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const SORT_STORAGE_KEY='mcm1007uSort';
+  /* [不具合修正] 「閉じる」は他画面と同じくタブを閉じる。
+   *   従来は window.opener がある場合のみ閉じていたため、呼出元(MCM1004U)の状態や開き方によっては
+   *   閉じずに /mcm1004u へ遷移していた。まずタブを閉じ、ブラウザに拒否された場合のみ従来の遷移先へ移動する。 */
+  let leavingByClose=false;
+  const closeButton=document.getElementById('closeButton');
+  closeButton.addEventListener('click',event=>{
+    event.preventDefault();
+    const href=event.currentTarget.href;
+    // 閉じる操作では並び替えの状態を引き継がない（遷移先から再度開いた時に前回の並びを持ち込まない）
+    leavingByClose=true;
+    try{sessionStorage.removeItem(SORT_STORAGE_KEY);}catch(ex){/* sessionStorage が使えない環境では何もしない */}
+    window.close();
+    setTimeout(()=>{if(!window.closed)window.location.href=href;},0);
+  });
+  const table=document.getElementById('mcm1007uGrid'),body=table.tBodies[0];
+  const container=table.parentElement;
+  const cols=[...table.querySelectorAll('colgroup col')];
+  const headerCells=[...table.tHead.rows[0].cells];
+
+  /* ===== 列幅リサイズ（共通仕様5.8章／MCM0019U・MCM1009U準拠） =====
+   *   見出しの右端の掴みしろ（.col-resizer）をドラッグして列幅を変える（最小5px）。
+   *   data-no-fill：画面幅が余っても最終列を広げない（列幅合計をテーブル幅にする）。
+   *   data-frozen-cols：先頭から指定列数を横スクロール時に固定し、left 値は列幅の変更に追従させる（:nth-of-type）。 */
+  const widths=cols.map(c=>{const w=parseFloat(c.style.width);return Math.round(isNaN(w)?c.getBoundingClientRect().width:w);});
+  const frozen=parseInt(table.getAttribute('data-frozen-cols'),10)||0;
+  let frozenStyle=null;
+  function updateFrozen(){
+    if(!frozen)return;
+    if(!frozenStyle){frozenStyle=document.createElement('style');document.head.appendChild(frozenStyle);}
+    let css='',left=0;
+    for(let i=0;i<frozen&&i<cols.length;i++){
+      css+='#'+table.id+' tr > th:nth-of-type('+(i+1)+'), #'+table.id+' tr > td:nth-of-type('+(i+1)+') { left: '+left+'px; }\n';
+      left+=widths[i]||0;
+    }
+    frozenStyle.textContent=css;
+    // キー移動等でフォーカスしたセルが固定列の下に隠れないようにする
+    if(container)container.style.scrollPaddingLeft=left+'px';
+  }
+  function applyWidths(){
+    let total=0;
+    widths.forEach((w,i)=>{cols[i].style.width=w+'px';total+=w;});
+    table.style.width=total+'px';
+    updateFrozen();
+  }
+  headerCells.forEach((th,idx)=>{
+    const handle=document.createElement('span');
+    handle.className='col-resizer';
+    th.appendChild(handle);
+    let startX=0,startW=0;
+    function onMove(ev){
+      const x=ev.touches?ev.touches[0].clientX:ev.clientX;
+      widths[idx]=Math.max(5,Math.round(startW+(x-startX)));
+      applyWidths();
+    }
+    function onUp(){
+      document.removeEventListener('mousemove',onMove);
+      document.removeEventListener('mouseup',onUp);
+      document.removeEventListener('touchmove',onMove);
+      document.removeEventListener('touchend',onUp);
+      document.body.classList.remove('col-resizing');
+    }
+    function onDown(ev){
+      ev.preventDefault();
+      ev.stopPropagation();
+      startX=ev.touches?ev.touches[0].clientX:ev.clientX;
+      startW=widths[idx];
+      document.body.classList.add('col-resizing');
+      document.addEventListener('mousemove',onMove);
+      document.addEventListener('mouseup',onUp);
+      document.addEventListener('touchmove',onMove,{passive:false});
+      document.addEventListener('touchend',onUp);
+    }
+    handle.addEventListener('mousedown',onDown);
+    handle.addEventListener('touchstart',onDown,{passive:false});
+  });
+  applyWidths();
+
+  /* ===== 見出しクリックによる並び替え（共通仕様9.1章） =====
+   *   比較方法は従来どおり：数値列は data-value（書式なしの値）を桁落ちなく比較、それ以外は表示文字列を日本語順で比較
+   *   （日付は yyyy/MM/dd の文字列比較）。同じ値の行は元の順序を保つ。昇順=▲、降順=▼を見出し右端に表示する。
+   *   本画面は照会のみで、行に送信値（name・hidden）は無い。 */
+  const rows=()=>[...body.rows].filter(r=>r.classList.contains('result-row'));
+  const original=new Map(rows().map((row,i)=>[row,i]));
+  const textCompare=new Intl.Collator('ja').compare;
+  function numberCompare(a,b){
+    if(!a||!b)return a===b?0:a?1:-1;
+    const parts=v=>{const [whole,fraction='']=v.split('.');return {digits:BigInt(whole+fraction),scale:fraction.length};};
+    const x=parts(a),y=parts(b),scale=Math.max(x.scale,y.scale),left=x.digits*10n**BigInt(scale-x.scale),right=y.digits*10n**BigInt(scale-y.scale);
+    return left<right?-1:left>right?1:0;
+  }
+  // 先頭列の行番号を表示中の並び順で 1 から振り直す
+  function renumber(){rows().forEach((row,i)=>{const n=row.querySelector('.row-number');if(n)n.textContent=String(i+1);});if(typeof updateTabStops==='function')updateTabStops();}
+  const sortHeaders=headerCells.filter(th=>th.classList.contains('sortable'));
+  const sortState={key:null,dir:null};
+  function sortBy(th,dir){
+    const i=headerCells.indexOf(th);
+    const compare=th.dataset.sortType==='number'?numberCompare:textCompare;
+    const value=cell=>cell.dataset.value??cell.textContent.trim();
+    const factor=dir==='asc'?1:-1;
+    const sorted=rows().sort((a,b)=>factor*compare(value(a.cells[i]),value(b.cells[i]))||original.get(a)-original.get(b));
+    // 並び替え対象外の行（データがありません行等）は末尾に残す
+    const others=[...body.rows].filter(r=>!r.classList.contains('result-row'));
+    body.append(...sorted,...others);
+    sortState.key=th.dataset.sortKey;sortState.dir=dir;
+    sortHeaders.forEach(h=>{
+      const active=h===th;
+      h.classList.toggle('sorted',active);
+      if(active)h.setAttribute('aria-sort',dir==='asc'?'ascending':'descending');else h.removeAttribute('aria-sort');
+      const ind=h.querySelector('.sort-indicator');if(ind)ind.textContent=active?(dir==='asc'?'▲':'▼'):'';
+    });
+    renumber();
+  }
+  // 列幅調整のつまみから始まった操作では並び替えない（つまみの mousedown は伝播を止めているためキャプチャで判定）
+  let downOnGrip=false;
+  sortHeaders.forEach(th=>{
+    th.addEventListener('mousedown',e=>{downOnGrip=!!(e.target.closest&&e.target.closest('.col-resizer'));},true);
+    th.addEventListener('click',e=>{
+      if(downOnGrip||e.target.closest('.col-resizer')){downOnGrip=false;return;}
+      sortBy(th,(sortState.key===th.dataset.sortKey&&sortState.dir==='asc')?'desc':'asc');
+    });
+  });
+
+  /* ===== 再読み込み後の並び替えの保持（共通仕様9.1章） =====
+   *   本画面にはプログラムからの自画面再表示（location.reload・form.submit・location.href で自画面へ）は無い。
+   *   ブラウザの再読み込み（F5）で同じ並びに戻すため、ページを離れる直前に並び替え状態を保存し、
+   *   再読み込みで開いた時だけ1回読み出して並べ直す（読み出した値は直ちに削除）。 */
+  window.addEventListener('pagehide',()=>{
+    if(leavingByClose)return;
+    try{
+      if(sortState.key)sessionStorage.setItem(SORT_STORAGE_KEY,JSON.stringify({key:sortState.key,dir:sortState.dir}));
+      else sessionStorage.removeItem(SORT_STORAGE_KEY);
+    }catch(ex){/* sessionStorage が使えない環境では引き継がない */}
+  });
+  (function restoreSort(){
+    let raw=null;
+    try{raw=sessionStorage.getItem(SORT_STORAGE_KEY);sessionStorage.removeItem(SORT_STORAGE_KEY);}catch(ex){raw=null;}
+    if(!raw)return;
+    const nav=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];
+    if(!nav||nav.type!=='reload')return; // 再読み込み以外（呼出元から開き直した等）では並べ直さない
+    let saved=null;
+    try{saved=JSON.parse(raw);}catch(ex){saved=null;}
+    if(!saved||(saved.dir!=='asc'&&saved.dir!=='desc'))return;
+    const th=sortHeaders.find(h=>h.dataset.sortKey===saved.key);
+    if(th)sortBy(th,saved.dir);
+  })();
+
+  /* ===== 明細行の高さのユーザー手動調整（共通仕様5.8.2章／MCM0019U準拠） =====
+   *   ▶列セルの下端の掴みしろ（.row-resizer）をドラッグして、その行だけ高さを変える（最小3px）。
+   *   掴みしろは MutationObserver で都度付与し、複製された行には調整した高さを引き継がない。 */
+  (function setupRowResize(){
+    const MIN_HEIGHT=3;
+    function ensureResizers(){
+      table.querySelectorAll('tbody td.row-head').forEach(td=>{
+        if(td.querySelector('.row-resizer'))return;
+        const grip=document.createElement('span');
+        grip.className='row-resizer';
+        grip.setAttribute('aria-hidden','true');
+        td.appendChild(grip);
+      });
+      table.querySelectorAll('tbody tr.row-resized').forEach(tr=>{
+        if(tr.__resizedByUser)return;
+        tr.classList.remove('row-resized');
+        tr.style.removeProperty('--row-h');
+      });
+    }
+    ensureResizers();
+    new MutationObserver(ensureResizers).observe(table,{childList:true,subtree:true});
+    // 掴みしろの操作で▶列のクリック（行選択）が起きないよう、直後の click を1回だけ止める
+    let suppressClick=false;
+    window.addEventListener('click',e=>{
+      if(!suppressClick)return;
+      suppressClick=false;
+      e.preventDefault();
+      e.stopPropagation();
+    },true);
+    window.addEventListener('mousedown',e=>{
+      const grip=e.target.closest?e.target.closest('#mcm1007uGrid tbody td.row-head .row-resizer'):null;
+      if(!grip||e.button!==0)return;
+      const tr=grip.closest('tr');
+      if(!tr)return;
+      e.preventDefault();
+      e.stopPropagation();
+      const startY=e.clientY,startH=tr.getBoundingClientRect().height;
+      document.body.classList.add('row-resizing');
+      suppressClick=true;
+      function onMove(ev){
+        const h=Math.max(MIN_HEIGHT,Math.round(startH+(ev.clientY-startY)));
+        tr.classList.add('row-resized');
+        tr.__resizedByUser=true;
+        tr.style.setProperty('--row-h',h+'px');
+      }
+      function onUp(){
+        document.body.classList.remove('row-resizing');
+        document.removeEventListener('mousemove',onMove);
+        document.removeEventListener('mouseup',onUp);
+        setTimeout(()=>{suppressClick=false;},0);
+      }
+      document.addEventListener('mousemove',onMove);
+      document.addEventListener('mouseup',onUp);
+    },true);
+  })();
+
+  /* ===== [1003U準拠] 行選択／セル選択ロジック（従来どおり） =====
+   *   ・左端マーカー列クリック → 行全体を選択（▶表示）
+   *   ・データセルクリック     → そのセルのみ選択(cell-active)
+   */
+  body.addEventListener('click',e=>{
+    const tr=e.target.closest('tr');
+    if(!tr||!body.contains(tr))return;
+    const td=e.target.closest('td');
+    if(!td)return;
+    body.querySelectorAll('tr.selected').forEach(r=>r.classList.remove('selected'));
+    body.querySelectorAll('td.cell-active').forEach(c=>c.classList.remove('cell-active'));
+    if(td.classList.contains('row-head')){tr.classList.add('selected');}
+    else{td.classList.add('cell-active');}
+    // 【VB版準拠】▶（現在行マーカー＝CurrentRow）は row-active で表し、行選択（selected）とは分ける。
+    //   ▶列・データセルのどちらをクリックしても▶はその行へ移る（消さない）
+    if(tr.classList.contains('result-row')){
+      body.querySelectorAll('tr.row-active').forEach(r=>{if(r!==tr)r.classList.remove('row-active');});
+      tr.classList.add('row-active');
+    }
+  });
+  // 【VB版準拠】データ読込直後は先頭行が CurrentRow のため、先頭データ行に▶だけを付ける（行選択は付けない。行が無ければ付けない）
+  const firstRow=body.querySelector('tr.result-row');
+  if(firstRow&&!body.querySelector('tr.row-active'))firstRow.classList.add('row-active');
+
+  /* ===== キーボード操作（共通仕様5.1.1章・7章＋VB準拠 DataGridView 既定キー） =====
+   *   ・Tab停止は現在行（▶の行）の選択セル（無ければ▶列セル）1つだけ（roving tabindex）。見出し5欄は tabindex=-1（VB TabStop=False）
+   *   ・Tab 順：一覧のセル → 「閉じる」→ 一覧へ戻る
+   *   ・▶列の選択中：↑↓（Enter）で▶列のまま上下の行へ、→（Tab）で同じ行の先頭のデータセルへ。Space・Enter で行選択
+   *   ・データセルの選択中：←→↑↓で隣のセルへ、Enter は1つ下のセルへ、Tab／Shift+Tab は左右のセル（行末・行頭は次行・前行へ）
+   *   ・Home/End・PageUp/PageDown・Ctrl+Home/End・Ctrl+矢印・Shift+Space（行選択）・Ctrl+C（セル/行コピー）に対応 */
+  const dataCells=tr=>[...tr.cells].filter(c=>!c.classList.contains('row-head'));
+  function updateTabStops(){
+    const all=rows();
+    const active=all.find(r=>r.classList.contains('row-active'))||all[0];
+    const focusCell=active&&(active.querySelector('td.cell-active')||active.querySelector('td.row-head'));
+    all.forEach(r=>{[...r.cells].forEach(c=>{c.tabIndex=(c===focusCell)?0:-1;});});
+  }
+  body.addEventListener('click',updateTabStops);
+  updateTabStops();
+  // 【VB準拠 通番1335】初期選択＋初期フォーカス：先頭行の「▶の右隣のセル」を選択しフォーカスを当てる（通知ダイアログ表示時除く）
+  (function selectInitialCell(){
+    const first=rows()[0];
+    if(!first)return;
+    const td=dataCells(first)[0];
+    if(!td)return;
+    body.querySelectorAll('tr.selected').forEach(r=>r.classList.remove('selected'));
+    body.querySelectorAll('td.cell-active').forEach(c=>c.classList.remove('cell-active'));
+    td.classList.add('cell-active');
+    body.querySelectorAll('tr.row-active').forEach(r=>{if(r!==first)r.classList.remove('row-active');});
+    first.classList.add('row-active');
+    updateTabStops();
+    if(!document.querySelector('dialog[open]')){
+      td.focus({preventScroll:true});
+      try{td.scrollIntoView({block:'nearest',inline:'nearest'});}catch(ex){/* 無視 */}
+    }
+  })();
+  function moveTo(td){
+    if(!td)return;
+    td.click();   // クリックと同じ選択処理（cell-active・row-active）
+    updateTabStops();
+    td.focus({preventScroll:true});
+    try{td.scrollIntoView({block:'nearest',inline:'nearest'});}catch(ex){/* 無視 */}
+  }
+  function selectRowByKey(tr){
+    const head=tr&&tr.querySelector('td.row-head');
+    if(!head)return;
+    head.click();   // ▶列クリックと同じ行選択処理
+    updateTabStops();
+    head.focus({preventScroll:true});
+    try{head.scrollIntoView({block:'nearest'});}catch(ex){/* 無視 */}
+  }
+  function copyText(text){
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).catch(()=>{});
+      return;
+    }
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');}catch(ex){/* 無視 */}
+    ta.remove();
+  }
+  const rowOf=td=>td.parentElement;
+  const visibleRows=()=>rows().filter(r=>r.style.display!=='none');
+  function vertical(td,dir){
+    const list=visibleRows(),i=list.indexOf(rowOf(td));
+    const next=list[i+dir];
+    return next?next.cells[td.cellIndex]:null;
+  }
+  function tabTarget(td,dir){
+    const list=visibleRows(),i=list.indexOf(rowOf(td));
+    const cells=dataCells(rowOf(td)),j=cells.indexOf(td);
+    if(cells[j+dir])return cells[j+dir];
+    const next=list[i+dir];
+    if(!next)return null;
+    const nc=dataCells(next);
+    return dir>0?nc[0]:nc[nc.length-1];
+  }
+  closeButton.addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+    if(document.querySelector('dialog[open]'))return;
+    const list=visibleRows();
+    if(!list.length)return;
+    e.preventDefault();
+    if(e.shiftKey){
+      const lc=dataCells(list[list.length-1]);
+      if(lc.length)moveTo(lc[lc.length-1]);
+      return;
+    }
+    const active=list.find(r=>r.classList.contains('row-active'))||list[0];
+    const activeCell=active.querySelector('td.cell-active');
+    if(activeCell)moveTo(activeCell);
+    else if(active.classList.contains('selected'))selectRowByKey(active);
+    else moveTo(dataCells(list[0])[0]);
+  });
+  body.addEventListener('keydown',e=>{
+    if(e.altKey||e.metaKey||e.isComposing||e.keyCode===229)return;
+    if(document.querySelector('dialog[open]'))return;
+    const td=e.target.closest?e.target.closest('td'):null;
+    if(!td||!body.contains(td))return;
+    const key=e.key;
+    if(e.ctrlKey&&!e.shiftKey&&(key==='c'||key==='C')){
+      const selText=window.getSelection?String(window.getSelection()):'';
+      if(selText)return;
+      e.preventDefault();
+      const row=rowOf(td);
+      const text=row.classList.contains('selected')?dataCells(row).map(c=>c.textContent.trim()).join('\t'):td.textContent.trim();
+      copyText(text);
+      return;
+    }
+    if(!e.ctrlKey&&e.shiftKey&&(key===' '||key==='Spacebar')){
+      e.preventDefault();
+      if(!e.repeat)selectRowByKey(rowOf(td));
+      return;
+    }
+    if(e.ctrlKey){
+      const list=visibleRows();
+      if(!list.length)return;
+      let dest=null;
+      if(key==='Home')dest=dataCells(list[0])[0]||null;
+      else if(key==='End'){const lc=dataCells(list[list.length-1]);dest=lc[lc.length-1]||null;}
+      else if(key==='ArrowUp')dest=list[0].cells[td.cellIndex]||null;
+      else if(key==='ArrowDown')dest=list[list.length-1].cells[td.cellIndex]||null;
+      else if(key==='ArrowLeft')dest=dataCells(rowOf(td))[0]||null;
+      else if(key==='ArrowRight'){const c=dataCells(rowOf(td));dest=c[c.length-1]||null;}
+      else return;
+      e.preventDefault();
+      if(dest){if(dest.classList.contains('row-head'))selectRowByKey(rowOf(dest));else moveTo(dest);}
+      return;
+    }
+    if(key==='PageUp'||key==='PageDown'){
+      e.preventDefault();
+      const list=visibleRows(),i=list.indexOf(rowOf(td));
+      if(i<0||!list.length)return;
+      const headEl=table.tHead?table.tHead.rows[0]:null;
+      const headH=headEl?headEl.getBoundingClientRect().height:18;
+      const rowH=rowOf(td).getBoundingClientRect().height||21;
+      const step=Math.max(1,Math.floor(((container?container.clientHeight:300)-headH)/rowH)-1);
+      const nextRow=list[Math.max(0,Math.min(list.length-1,i+(key==='PageUp'?-step:step)))];
+      const dest=nextRow?nextRow.cells[td.cellIndex]:null;
+      if(dest){if(dest.classList.contains('row-head'))selectRowByKey(nextRow);else moveTo(dest);}
+      return;
+    }
+    if(key==='Home'||key==='End'){
+      e.preventDefault();
+      const c=dataCells(rowOf(td));
+      const dest=key==='Home'?c[0]:c[c.length-1];
+      if(dest)moveTo(dest);
+      return;
+    }
+    if(td.classList.contains('row-head')){
+      // ▶列：行選択モード
+      if(key===' '||key==='Spacebar'||(key==='Enter'&&!rowOf(td).classList.contains('selected'))){e.preventDefault();if(!e.repeat)selectRowByKey(rowOf(td));return;}
+      if(key==='ArrowUp'||key==='ArrowDown'||key==='Enter'){
+        e.preventDefault();
+        const list=visibleRows(),i=list.indexOf(rowOf(td)),next=list[i+(key==='ArrowUp'?-1:1)];
+        if(next)selectRowByKey(next);
+        return;
+      }
+      if(key==='ArrowRight'||(key==='Tab'&&!e.shiftKey)){e.preventDefault();moveTo(dataCells(rowOf(td))[0]);return;}
+      if(key==='Tab'&&e.shiftKey){e.preventDefault();closeButton.focus();return;}
+      if(key==='ArrowLeft'){e.preventDefault();return;}
+      return;
+    }
+    // データセル：セル選択モード
+    let target=null;
+    if(key==='ArrowDown'||key==='Enter')target=vertical(td,1);
+    else if(key==='ArrowUp')target=vertical(td,-1);
+    else if(key==='ArrowRight'){const c=dataCells(rowOf(td));target=c[c.indexOf(td)+1]||null;}
+    else if(key==='ArrowLeft'){const c=dataCells(rowOf(td));target=c[c.indexOf(td)-1]||null;}
+    else if(key==='Tab'){
+      target=tabTarget(td,e.shiftKey?-1:1);
+      if(!target){e.preventDefault();closeButton.focus();return;}
+    }
+    else return;
+    e.preventDefault();
+    if(target)moveTo(target);   // 移動先が無い場合（端の矢印・Enter）は現在セルのまま
+  });
+});
+</script></body></html>

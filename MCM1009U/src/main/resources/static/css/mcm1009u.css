@@ -1,0 +1,708 @@
+/*
+ * 【変換元】Mcm1009uScreen.designer.vb - MCM1009U パック契約・解約
+ *
+ * 【方針】
+ *   ・コントロール配置／列順序／ラベル文言は VB Designer の Location・Size・
+ *     TabIndex・HeaderText に準拠する。
+ *   ・配色・フォント・カード化などの視覚表現は Web版の他画面（MCM1003U /
+ *     MCM0010U / MCM0001U）に準拠し、画面間で統一する。
+ *
+ * 【VB座標の要約】
+ *   検索エリア  取引先CD(95,5) 取引先名(426,5)
+ *               納入先CD(95,28) 納入先名(426,28)
+ *               サポートID(95,51) プラント名(426,51)
+ *               状態(95,72) 見積/契約/解約/破棄   検索ボタン(1170,70)
+ *   区切り線    CpLabel18 (1,98) W1246 H1
+ *   セクション  CpLabel1  (3,106) "<< 取引先 >>"
+ *   グリッド    MCM_1003_VDataGridView (0,121) W1243 H769
+ */
+
+
+/* ================================================================ */
+/* 全体レイアウト                                                     */
+/* MCM0010U: .page-shell { padding: 8px } に相当                    */
+/* ================================================================ */
+.mcm1009u-screen {
+    background-color: #f4f6f7;
+    min-height: 100vh;
+    height: 100vh;
+    padding: 8px;
+    box-sizing: border-box;
+    overflow: hidden;
+    /* [MCM0010U統一] 縦フレックス化：グリッドが余白を埋め、依頼一覧出力ボタンは常に画面下部に表示 */
+    display: flex;
+    flex-direction: column;
+    font-family: "Yu Gothic UI", "Meiryo UI", Meiryo, sans-serif;
+    font-size: 12px;
+    color: #202124;
+}
+
+/* ================================================================ */
+/* ヘッダー（MCM0001U / MCM0010U と完全統一）                         */
+/* [参照] mcm0010u.css: .header / .header-center h1 / .btn-close     */
+/* ================================================================ */
+.header, button, .btn-close {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+/* 画面見出し帯（共通仕様1.1章／MCM0016U・MCM0017U・MCM0019U準拠）：縦幅30px */
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    min-height: 0;
+    padding: 0 10px;
+    background: #453f78;
+    color: #fff;
+    box-sizing: border-box;
+}
+/* 画面名を帯の中央に置く：左右の領域を同じ幅にし、右側に表示項目が増えても画面名が左に寄らないようにする */
+.header-left,
+.header-right {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+}
+.header-right {
+    justify-content: flex-end;
+}
+.header-center {
+    flex: 0 0 auto;
+    text-align: center;
+}
+.header-center h1 {
+    margin: 0;
+    color: #fff;
+    font-size: 15px;
+    line-height: 22.5px;
+    letter-spacing: 2px;
+    font-weight: bold;
+}
+/* 機密区分表示（赤文字）・ログインユーザー表示（MCM0001U・MCM0019U準拠） */
+.header .confidential-mark { font-size: 13px; color: #FF0000; margin-right: 20px; white-space: nowrap; }
+.header .login-user { font-size: 13px; margin-right: 12px; white-space: nowrap; }
+/* 閉じるボタン（MCM0001U / MCM0010U と完全統一） */
+.btn-close {
+    box-sizing: border-box;
+    display: inline-block;
+    padding: 2px 12px;
+    font-size: 12px;
+    font-family: initial;
+    color: #000;
+    text-decoration: none;
+    background-color: #fff;
+    border: 1px solid #adadad;
+    border-radius: 2px;
+    box-shadow: inset 0 1px 0 #fff;
+    cursor: pointer;
+    line-height: 1.6;
+}
+.btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+.btn-close:active { background-color: #cccccc; border-color: #adadad; }
+/* 見出し帯内の「閉じる」ボタン（共通仕様1.1章）。白背景・ウィンドウ幅を狭めても文字が縦に折り返さないようにする */
+.header .btn-close {
+    padding: 0 18px; line-height: 20px; font-size: 12px; white-space: nowrap; flex: 0 0 auto;
+    background-color: #fff; color: #000; border: 1px solid #adadad;
+}
+/* 見出し帯内のボタン：マウスカーソルを合わせると薄い灰色（帯の外のボタンの薄い青とは異なる） */
+.header .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+.header .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+
+/* ================================================================ */
+/* メインコンテンツ                                                    */
+/* ================================================================ */
+.main-content {
+    margin: 4px 8px 8px;
+    /* [MCM0010U統一] 残り高さを占有し、内部（グリッド）を伸縮させる */
+    flex: 1 1 auto;
+    min-height: 0;
+    /* [不具合修正] 中の .table-card が列幅ドラッグで広がっても画面外に
+       突き抜けないよう、横方向も中身に関わらず縮められるようにする。 */
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ================================================================ */
+/* アラートメッセージ                                                  */
+/* ================================================================ */
+.alert {
+    padding: 10px 15px;
+    margin: 8px 0;
+    border-radius: 4px;
+    font-size: 14px;
+}
+.alert-success {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+.alert-error {
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+.alert-error ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+/* ================================================================ */
+/* 検索エリア（カード化）                                              */
+/* ================================================================ */
+/* [MCM0010U統一] 白枠（背景・境界線・影）を撤去し、ページ背景に溶け込ませる */
+.search-area {
+    padding: 0 2px 0;
+    margin-bottom: 2px;
+}
+
+/* 検索条件行: VBの座標に基づく2列レイアウト */
+/* [MCM2004U統一] フォントサイズ・コントロール高さ・ラベル幅をMCM2004Uの
+   検索エリア（.field-row/.field）に合わせ、画面間の見た目を統一する。 */
+.search-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+    gap: 4px;
+}
+
+/* 左ブロックを固定幅で包み、右列（契約NO/依頼者/取引先名/納入先名/プラント名）の
+   開始位置を「依頼者」行に揃える */
+.col-left {
+    flex: 0 0 300px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.col-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/*
+ * [位置調整] 状態チェック行は検索ボタンを画面右端に離すため、
+ * 左（状態チェック群）と右（検索ボタン）の間を space-between で広げる。
+ * VB: SEARCHButton は X:1170（画面右端）に単独配置されていた。
+ */
+.search-row-jotai {
+    justify-content: space-between;
+}
+
+/* [不具合修正] 状態チェック群は .col-left の固定幅(300px)を継承すると
+   4項目が収まらず表示が崩れるため、幅指定を解除して内容に応じた幅に戻す。 */
+.col-jotai-group {
+    flex: 0 0 auto;
+}
+
+.search-row label {
+    font-size: 12px;
+    font-weight: normal;
+    min-width: 90px;
+    text-align: left;
+    color: #333;
+}
+
+/*
+ * [位置調整] 右列（取引先名／納入先名(旧名・カナなど)／プラント名）のラベル幅を
+ * 最長ラベル「納入先名(旧名・カナなど)」に合わせて統一し、各行の入力欄の
+ * 開始位置を揃える。
+ */
+.col-right label {
+    min-width: 140px;
+}
+
+/* ================================================================ */
+/* 入力フィールド（VB Designer.vb の Size 値ベース）                    */
+/* [MCM2004U統一] 高さ20px・パディング0 3px・角丸なしに統一             */
+/* ================================================================ */
+input[type="text"] {
+    font-size: 12px;
+    padding: 0 3px;
+    border: 1px solid #adadad;
+    border-radius: 0;
+    height: 20px;
+    font-family: inherit;
+}
+input[type="text"]:focus {
+    outline: none;
+    border-color: #453f78;
+    box-shadow: 0 0 0 2px rgba(69,63,120,0.15);
+}
+
+/* VB座標ベースの入力幅 */
+.input-xs   { width: 56px; }      /* サポートID: W56 */
+.input-sm   { width: 100px; }     /* 見積依頼NO: W84, 取引先コード: W84 */
+.input-md   { width: 240px; }     /* 契約NO: W240 */
+.input-lg   { width: 400px; }     /* 取引先名/納入先名/プラント名: W448 */
+.input-date { width: 90px; }      /* 依頼日: W74 */
+.input-nonyusaki-cd { width: 120px; } /* 納入先コード: W110 */
+
+.date-separator {
+    font-size: 12px;
+    margin: 0 4px;
+}
+
+/* ================================================================ */
+/* チェックボックスグループ                                             */
+/* ================================================================ */
+.checkbox-group {
+    flex-wrap: wrap;
+}
+.group-label {
+    min-width: 90px !important;
+}
+.cb-label {
+    font-size: 12px;
+    font-weight: normal !important;
+    min-width: auto !important;
+    margin-right: 12px;
+    cursor: pointer;
+}
+.cb-label input[type="checkbox"] {
+    margin-right: 3px;
+    vertical-align: middle;
+}
+
+/* ================================================================ */
+/* 区切り線（VB: CpLabel17 Y:159 H:1）                               */
+/* ================================================================ */
+.separator-line {
+    border: none;
+    border-top: 1px solid #d1d5db;
+    margin: 4px 0;
+}
+
+/* ================================================================ */
+/* ボタンエリア                                                       */
+/* ================================================================ */
+.button-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+/* [位置調整] 状態行内の検索ボタンは上下位置を他行と揃えるためmarginを打ち消す */
+.search-row-jotai .search-button-row {
+    margin: 0;
+}
+
+/* MCM0001U統一ボタンスタイル */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 75px;
+    height: 28px;
+    padding: 0 16px;
+    font-size: 14px;
+    font-family: inherit;
+    border: 1px solid #9ca3af;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    background-color: #f3f4f6;
+    color: #000;
+    transition: background-color 0.15s;
+}
+.btn:hover {
+    background-color: #e5f1fb;
+    border-color: #0078d7;
+} 
+
+/* [MCM1003U統一] 検索ボタン: MCM1003Uの .btn-search に完全準拠 */
+.btn-search {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 23px;
+    min-width: 70px;
+    padding: 0 12px;
+    border: 1px solid #9ca3af;
+    border-radius: 3px;
+    background: #f3f4f6;
+    color: #505050;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.btn-search:hover {
+    background: #e5f1fb; border-color: #0078d7;
+}
+.btn-search:active { background-color: #cce4f7; border-color: #005499; }
+/* 共通仕様6.3：帯の外のボタン（検索）は白系ボタンの標準配色にする（MCM0019U の行削除・登録ボタンと同じ） */
+.mcm1009u-screen .search-area .btn-search {
+    height: auto; padding: 2px 16px; font-size: 12px; line-height: 1.3; min-width: 70px;
+    font-weight: normal;
+    background-color: #fff; color: #000; border: 1px solid #aaa; border-radius: 2px;
+    justify-content: center; text-align: center;
+}
+.mcm1009u-screen .search-area .btn-search:hover:not(:disabled) { background-color: #e5f1fb; border-color: #0078d7; }
+.mcm1009u-screen .search-area .btn-search:active:not(:disabled) { background-color: #cce4f7; border-color: #005499; }
+.mcm1009u-screen .search-area .btn-search:disabled {
+    background-color: #f2f2f2; color: #b0b0b0; border-color: #dcdcdc; cursor: default; opacity: 1;
+}
+.btn:active {
+    background-color: #cce4f7; border-color: #005499;
+} 
+
+/* 依頼一覧出力ボタン（VB: W89） */
+.btn-wide {
+    min-width: 89px;
+}
+
+/* ================================================================ */
+/* 検索件数                                                           */
+/* ================================================================ */
+.result-count {
+    font-size: 12px;
+    margin: 8px 0;
+    color: #555;
+}
+
+/* ================================================================ */
+/* データ一覧テーブル（カード化）                                       */
+/* ================================================================ */
+.table-card {
+    background-color: #fff;
+    border: 1px solid #aab2bd;
+    overflow: hidden;
+    margin-bottom: 8px;
+    /*
+     * [不具合修正] flex: 1 1 auto（flex-basis: auto）だと、中身（テーブル）の
+     * コンテンツ量に応じて基準サイズが変わり、0件時と検索後で .table-card の
+     * 高さ・開始位置がずれる現象が発生していた。flex-basis を 0 に固定し、
+     * 常に親の残り高さぴったりに広がるようにする（VB DataGridView同様、
+     * 0件でも検索後も同じ位置・高さでグリッド枠を表示する）。
+     */
+    flex: 1 1 0;
+    min-height: 0;
+    /*
+     * [不具合修正] flexアイテムは既定で min-width: auto となり、中身（テーブル）が
+     * 列幅ドラッグで広がった分だけ .table-card 自体も横に広がって、画面外へ
+     * 突き抜けてしまっていた。min-width: 0 にして「中身に関わらず親の幅を超えない」
+     * ようにし、横方向のはみ出しは内側の .table-container の横スクロールに委ねる。
+     */
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.table-container {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    /* [VB準拠] 0件でもグレーの空グリッド領域を表示（VB DataGridView の見た目）。共通仕様5.9：グリッド空き領域背景色 */
+    background-color: var(--color-grid-empty-bg, #ababab);
+}
+
+/*
+ * [不具合修正] table-layout: auto（既定）だと、内容量に応じて列幅・テーブル全体の
+ * 幅を再計算するため、0件時（thead1行のみ）と検索後（行データあり）で見た目の
+ * 幅計算が変わり、グリッドの位置・列幅がずれる／列幅の手動調整が反映されない
+ * 原因になっていた。MCM2004U同様 table-layout: fixed + colgroup で列幅を固定する。
+ */
+.data-grid {
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* 見出しの縦固定は th 側の position:sticky で行う（共通仕様9.1章：th は relative にしない） */
+
+/* [MCM3006U/0010U完全準拠] ヘッダーはグレー帯（紫を廃止） */
+/*
+ * [不具合修正 / MCM2004U準拠] table-layout:fixed + white-space:nowrap のみでは、
+ * セルの内容が列幅を超えたときに隣のセルへ文字がはみ出して見切れて表示される。
+ * overflow:hidden + text-overflow:ellipsis を追加し、収まらない文字列は
+ * 「…」で省略表示する（MCM2004Uのth,td定義と同じ方式）。
+ */
+.data-grid th {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background-color: #eef2f5;
+    color: #202124;
+    font-weight: normal;
+    text-align: left;
+    /* 見出し行の縦幅（共通仕様5.10） */
+    padding: 0 4px;
+    height: 16px;
+    line-height: 18px;
+    box-sizing: border-box;
+    border-right: 1px solid #d5dbdb;
+    border-bottom: 1px solid #d5dbdb;
+    font-size: 12px;
+    overflow: hidden;
+    /* 見出し名が列幅に収まらない時は末尾を「…」で省略表示する（共通仕様9.1章） */
+    text-overflow: ellipsis; white-space: nowrap;
+}
+
+/*
+ * [追加機能] 見出しクリックによるソート（昇順「/」・降順「\」表示）。
+ * 新MCM共通仕様9章の既定方針（列ヘッダーソート機能は実装しない）に対する
+ * 個別要件対応（ユーザー指示）。カーソルは他の画面と同じ通常の矢印のままにする（人差し指にしない）。
+ */
+.data-grid th.sortable {
+    cursor:default;
+    user-select: none;
+}
+/* 並び替えの方向表示（共通仕様9.1章：昇順▲／降順▼。MCM0019U準拠）
+   ・見出しの右端に固定表示する（右端6pxは列幅調整のつまみ .col-resizer のため、その左に置く）
+   ・▲▼の表示領域（右余白16px）は並び替え中の列（.sorted）だけに取る */
+.data-grid th.sortable.sorted { padding-right: 16px; }
+.data-grid thead th .sort-indicator {
+    position: absolute;
+    top: 0;
+    right: 6px;
+    width: 10px;
+    line-height: 18px;
+    text-align: center;
+    font-size: 9px;
+    color: #000;
+    pointer-events: none;
+}
+
+.data-grid td {
+    /* 明細セルの縦幅21px（内容20px＋下罫線1px、共通仕様5.10） */
+    padding: 0 6px;
+    height: 21px;
+    line-height: 20px;
+    box-sizing: border-box;
+    border-right: 1px solid #d5dbdb;
+    border-bottom: 1px solid #d5dbdb;
+    vertical-align: middle;
+    font-size: 12px;
+    /* 全列が読み取り専用（VB版 ReadOnly=True）：共通仕様5.9の読み取り専用の背景色・文字色 */
+    background: var(--color-readonly-bg, #e7e7e7);
+    color: var(--color-readonly-text, #444);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* [共通化 B1] 縞模様（偶数行の色分け）は廃止し、明細セルは白で統一する（MCM1010U と同じ） */
+/* [要望対応] 行ホバーの薄ブルーは不要のため無し（0010U準拠） */
+
+/*
+ * [新MCM共通仕様 5.1章準拠] 種別A（選択のみグリッド）の参照実装 mcm2004u と
+ * 同じ構造・挙動に統一する。先頭列に▶（選択マーカー）+ 行番号のセルを実配置し、
+ * JS（mcm1009u.js）で選択状態のクラス切替・キーボード操作を行う。
+ */
+/* 先頭列の横固定（left 値）は mcm1009u.js の updateFrozen（data-frozen-cols）で設定する。
+   [列幅追従] 列幅は colgroup の値に従う（固定 width/min/max は列幅リサイズの妨げになるため指定しない） */
+.data-grid .row-head {
+    padding: 0 8px 0 2px;
+    background: var(--color-readonly-bg, #e7e7e7);
+}
+.data-grid thead .row-head {
+    background: #eef2f5;
+}
+/*
+ * [不具合修正] th/td 自体を display:flex にすると、tbody が空（検索前・0件時）の
+ * ときにテーブルの行高さ計算が崩れ、見出し行（thead）が表示されなくなる現象が
+ * 発生していた。th/tdは通常のtable-cellのまま保ち、内側のdivだけをflex化する。
+ */
+.data-grid .row-head-inner {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    /* ▶マーカーがセルを押し広げないよう高さ20pxのflexにする（共通仕様5.10） */
+    height: 20px;
+    line-height: 20px;
+}
+.data-grid thead .row-head-inner { height: 18px; line-height: 18px; }
+.data-grid .row-pointer {
+    visibility: hidden;
+    flex: none;
+    width: 9px;
+    font-size: 10px;
+}
+/* ▶（現在行マーカー＝VB版 CurrentRow）は row-active で表示する。行選択（グレー）の tr.selected とは別クラス */
+.data-grid tr.row-active .row-pointer { visibility: visible; }
+.data-grid .row-number {
+    flex: 1;
+    text-align: right;
+    color: #333;
+    font-size: 11px;
+}
+
+/* [新MCM共通仕様 5.9章] 選択行の背景色は共通CSS変数 --color-grid-selected を使用する。 */
+.data-grid tbody tr.selected td,
+.data-grid tbody tr.selected .row-head {
+    background-color: var(--color-grid-selected, #ababab) !important;
+    color: #000;
+}
+/* 選択セル（共通仕様5.9：選択セル背景色・枠線色） */
+.data-grid tbody td.cell-active {
+    background-color: var(--color-grid-selected-cell, #ababab) !important;
+    color: #000;
+    outline: 2px solid var(--color-grid-selected-border, #ababab);
+    outline-offset: -2px;
+}
+
+/*
+ * [個別要件対応] キーボードでのセル単位操作用。データセルにフォーカスを
+ * 受けられるようにしており、キーボード操作時にどこにフォーカスがあるか
+ * 分かるよう枠線を表示する（.cell-active の背景色と併用）。
+ */
+/* 選択していないセル・行にはフォーカス枠を出さない（選択状態は背景色と選択セルの枠で示す） */
+.data-grid tr:focus, .data-grid tr:focus-visible,
+.data-grid tbody td:not(.cell-active):focus, .data-grid tbody td:not(.cell-active):focus-visible {
+    outline: none;
+}
+/* 選択セルは共通仕様5.9の枠線色に揃える（キーボードでフォーカスした場合も同じ） */
+.data-grid tbody td.cell-active:focus-visible {
+    outline: 2px solid var(--color-grid-selected-border, #ababab);
+    outline-offset: -2px;
+}
+
+/* [MCM0017U/0010U統一] 列間の境界を掴んで列幅を変更する掴みしろ */
+.data-grid th .col-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    user-select: none;
+    z-index: 6;
+}
+.data-grid th .col-resizer:hover { background: rgba(69,63,120,.25); }
+body.col-resizing { cursor: col-resize !important; }
+body.col-resizing * { user-select: none !important; }
+
+/* 罫線はセルの右・下のみ（左端の列だけ左も）（MCM0019U準拠） */
+.data-grid th, .data-grid td { border-top: 0; border-left: 0; }
+.data-grid th:first-child, .data-grid td:first-child { border-left: 1px solid #d5dbdb; }
+
+/* ===== 横スクロール時の列固定（共通仕様5.7章）：▶・状態・依頼NOの3列（data-frozen-cols="3"） =====
+   left 値は列幅変更に追従させるため mcm1009u.js の updateFrozen で設定する。
+   列の数え方は :nth-of-type（td／th だけを数える） */
+#mcm1009uGrid tbody tr > td:nth-of-type(-n+3) { position: -webkit-sticky; position: sticky; z-index: 3; }
+#mcm1009uGrid thead th:nth-of-type(-n+3) { z-index: 7; }
+
+/* [性能改善 A-12] 仮想スクロール（mcm-virtual-table.js）：描画範囲の上下に置く、高さだけを持つ空行。
+   罫線・余白・列固定（sticky）を付けない。高さは JS が td の style.height で指定する。
+   背景は明細セル（読み取り専用セル）と同じ色にし、速いスクロールで行の作成が追いつく前も目立たないようにする。 */
+#mcm1009uGrid tbody tr.vt-spacer > td:nth-of-type(n) {
+    position: static; padding: 0; border: 0; line-height: 0; background-color: var(--color-readonly-bg, #e7e7e7);
+}
+
+/* ===== 明細行の高さのユーザー手動調整（共通仕様5.8.2章／MCM0019U準拠） =====
+   ▶列セルの下端に掴みしろ（.row-resizer、JSで付与）を置き、ドラッグした行だけ高さを変える */
+.data-grid tbody td.row-head .row-resizer {
+    position: absolute; left: 0; bottom: 0; width: 100%; height: 4px;
+    cursor: row-resize; user-select: none; z-index: 6;
+}
+.data-grid tbody td.row-head .row-resizer:hover { background: rgba(69, 63, 120, .25); }
+body.row-resizing, body.row-resizing * { cursor: row-resize !important; user-select: none; }
+.data-grid tbody tr.row-resized > td {
+    height: var(--row-h); line-height: min(20px, calc(var(--row-h) - 1px)); vertical-align: middle;
+}
+.data-grid tbody tr.row-resized > td .row-head-inner {
+    height: min(20px, calc(var(--row-h) - 1px)); line-height: min(20px, calc(var(--row-h) - 1px));
+}
+
+/* ================================================================ */
+/* カラム幅（VB Designer.vb の Width 値）                             */
+/* ================================================================ */
+
+/* ================================================================ */
+/* セル配置                                                           */
+/* ================================================================ */
+.cell-center { text-align: center; }
+.cell-right  { text-align: right; }
+.cell-link   { text-align: center; }
+
+/* ================================================================ */
+/* リンクスタイル                                                      */
+/* ================================================================ */
+.grid-link {
+    color: #0066cc;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 13px;
+}
+.grid-link:hover {
+    color: #004499;
+}
+.link-danger {
+    color: #dc3545;
+}
+.link-danger:hover {
+    color: #a71d2a;
+}
+
+/* ================================================================ */
+/* 列幅（VB Designer の Width 値に準拠）                               */
+/* ================================================================ */
+.col-jotai           { width: 55px; }   /* 状態           VB W55  */
+.col-irai-no         { width: 100px; }  /* 依頼NO         VB 既定 */
+.col-jikantai        { width: 55px; }   /* 時間           VB W55  */
+.col-shonin          { width: 55px; }   /* 承認           VB W55  */
+.col-keiyaku-no      { width: 100px; }  /* 契約NO         VB 既定 */
+.col-fusei           { width: 55px; }   /* 不正           VB W55  */
+.col-jigyosho        { width: 120px; }  /* 管理事業所名   VB W120 (MCM1010Uのみ) */
+.col-torihikisaki    { width: 150px; }  /* 取引先名       VB W150 */
+.col-keiyaku-dt      { width: 90px; }   /* 契約日         VB W90  */
+.col-kaiyaku-dt      { width: 90px; }   /* 解約日         VB W90  */
+.col-nonyusaki-cd    { width: 100px; }  /* 納入先コード   VB 既定 */
+.col-nonyusaki       { width: 150px; }  /* 納入先名       VB W150 */
+.col-kyu-nonyusaki   { width: 150px; }  /* 旧納入先名     VB W150 */
+.col-nonyusaki-kojo  { width: 150px; }  /* 納入先工場名   VB W150 */
+.col-support-id      { width: 100px; }  /* サポートID     VB 既定 */
+.col-plant           { width: 300px; }  /* プラント名     VB W150（要望により初期値2倍） */
+.col-link            { width: 40px; text-align: center; }  /* 契約/契約 VB W40 */
+
+/* ================================================================ */
+/* セクションラベル（VB: CpLabel1 "<< 取引先 >>"）                     */
+/* ================================================================ */
+.section-label {
+    font-size: 13px;
+    font-weight: bold;
+    color: #333;
+    margin: 0px 0 2px;
+}
+
+/* ================================================================ */
+/* 契約破棄リンク                                                     */
+/*  VB: CPDataGridLinkColumn。Web版はPOST+CSRFのため button を         */
+/*      リンク体裁で表示する（見た目はVBのリンク列と同一）               */
+/* ================================================================ */
+.link-form { display: inline; margin: 0; }
+.btn-link-del {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 12px;
+    color: #c0392b;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.btn-link-del:hover { color: #e74c3c; }
+.grid-link { color: #0066cc; text-decoration: none; }
+.grid-link:hover { text-decoration: underline; }
+/* 【VB準拠 通番1527】訪問済みリンクの色を保持する */
+.data-grid .grid-link.is-visited { color: #551a8b; }
+/* 明細の文字サイズは12px（共通仕様5.10）。リンク列も他の列と揃える */
+.data-grid .grid-link { font-size: 12px; }
+
+/* 入力幅（VB Size 準拠、[MCM2004U統一] 高さ・フォントはコンパクト化済み） */
+.input-torihikisaki-cd { width: 110px; }  /* VB W84  */
+.input-nonyusaki-cd    { width: 160px; }  /* VB W110（要望により拡張） */
+.input-support-id      { width: 67px;  }  /* VB W67  */
+.input-name            { width: 251px; }  /* VB W251 */
+
+/* [グリッド見出しの書体] 見出し（th）のみブラウザ既定の書体（MCM0016Uと同じ）。文字サイズ・太さは変えない */
+th { font-family: initial; }
