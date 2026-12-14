@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<!--
+  【変換元】Mcm1002u2Screen.vb / Mcm1002u2Screen.Designer.vb
+  MCM1002U — 見積依頼機器選定 (2/2) — 見積依頼機器選定
+  【機能構成・ボタン配置】VB版(MCM1002U2)準拠
+  【デザイン】Web版他画面(MCM1001U/MCM1002U1)準拠：紫帯ヘッダー + data-grid スタイル
+  画面サイズ: 1263 x 923
+  ボタン: 取引先見積・契約検索画面へ(→MCM1003U), 前へ(→MCM1002U1), 依頼書発行, 登録
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>見積依頼機器選定（MCM1002U2）</title>
+    <link rel="stylesheet" th:href="@{/css/common.css}"/>
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/>
+    <script defer th:src="@{/js/mcm-notifications.js(v=20261118-text)}"></script>
+    <style>
+        body {
+            margin: 0; font-family: "Yu Gothic UI", "Meiryo UI", Meiryo, sans-serif; font-size: 13px;
+            /* [MCM1003U準拠] 画面外周パディング：ヘッダーを画面端から8px内側に配置する */
+            padding: 8px; box-sizing: border-box;
+        }
+
+        /* ===== ヘッダー（紫帯）。帯の高さ・画面名・帯内ボタンの寸法と配色は mcm1002u-grid.css（共通仕様1.1章）で指定する ===== */
+        .header, .btn-close { -webkit-user-select: none; user-select: none; }
+        .btn-close {
+            box-sizing: border-box;
+            display: inline-block; font-family: initial; color: #000; text-decoration: none;
+            background-color: #fff; border: 1px solid #adadad;
+            border-radius: 2px; box-shadow: inset 0 1px 0 #fff; cursor: pointer;
+        }
+
+        .info-panel {
+            background: #f5f5f5; border-bottom: 1px solid #ccc;
+            padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; font-size: 12px;
+        }
+        .info-item { display: flex; align-items: center; gap: 4px; }
+        .info-item label { color: #555; white-space: nowrap; }
+        .info-item input.readonly-field {
+            background-color: var(--color-readonly-bg, #e7e7e7); color: var(--color-readonly-text, #444);
+            border: 1px solid #999; padding: 2px 4px; font-size: 12px;
+        }
+        .info-item.grow { flex: 1; min-width: 200px; }
+        .info-item.grow input.readonly-field { width: 100%; }
+
+        .grid-section { margin: 8px 8px 6px; }
+        .grid-section-title {
+            font-size: 12px; font-weight: bold; color: #000;
+            padding: 2px 8px; margin: 0 0 4px; display: inline-block;
+        }
+
+        /* ===== グリッド（VB版 DataGridView 準拠：全マス格子線 + 濃いグレー外枠）
+           データ0件でも一定の大きさの枠を保つため、固定heightを指定する。 ===== */
+        .grid-container {
+            overflow-y: auto; overflow-x: auto;
+            border: 1px solid #808080;
+            /* グリッド空き領域は共通仕様（--color-grid-empty-bg）のグレー */
+            background: var(--color-grid-empty-bg, #ababab);
+        }
+        .grid-container.grid-mitsumori { height: 190px; }
+        .grid-container.grid-kosei { height: 230px; width: 1000px; max-width: 100%; }
+        .grid-container.grid-meisai { height: 230px; width: 1500px; max-width: 100%; }
+        /* 罫線（右・下のみ）・見出し行／明細行の高さ・文字サイズ12px・選択行／選択セルの色・列幅リサイズ・並び替え表示・
+           行高調整は mcm1002u-grid.css（共通仕様5章・9.1章）で指定する。列幅は colgroup（mcm1002u-grid.js）で持つ */
+        .data-grid { table-layout: fixed; }
+        .data-grid thead th {
+            background-color: #eef2f5; color: #000; /* グリッド見出しの背景は #eef2f5（新MCM用_共通.md 5.7章・他画面と同じ） */
+            text-align: left; font-weight: normal; white-space: nowrap;
+        }
+
+        /* 見積情報グリッド：見積依頼NO・取引先セルは表示専用のため読み取り専用の背景色（共通仕様5.9）にする */
+        .data-grid tbody td.col-readonly-gray { background-color: var(--color-readonly-bg, #e7e7e7); font-size: 11px; }
+        /* 【VB版準拠】参照権限の時は見積情報グリッドの全セルを読み取り専用の背景色にする（CPDataGridView.CellFormatting：ReadOnly のセルはグレー）。
+             選択中のセル・行選択の色は従来どおり優先する */
+        #mitsumoriTable.mitsumori-readonly tbody td:not(.col-select):not(.cell-selected) { background-color: var(--color-readonly-bg, #e7e7e7); }
+        #mitsumoriTable.mitsumori-readonly tbody td .grid-input,
+        #mitsumoriTable.mitsumori-readonly tbody td .grid-select { background-color: transparent; }
+
+        /* 【#471】見積複製＋期間情報複写ありで編集不可となる8H/24Hチェックボックス
+           ブラウザ標準のdisabled表示ではチェックが薄く見えづらいため、標準の描画を外して
+           VB版（DataGridViewCheckBoxColumn ReadOnly）と同様にチェックを青色で表示する。
+           セル背景は他の表示専用セル（col-readonly-gray）と同じ灰色にする。 */
+        /*   見た目は「点検有」等の通常チェックボックスと同一にするため、独自描画は行わず
+           disabledも付けない（disabledだとブラウザ標準で灰色表示になるため）。
+           変更不可はonclickでのキャンセル（マウス・Spaceキーとも抑止）で実現する。 */
+        .data-grid input[type="checkbox"].jikantai-locked { cursor: default; }
+
+        /* 機器構成パターン・機器構成明細グリッドは全体が表示専用のため読み取り専用の背景色（共通仕様5.9）にする（▶列を除く） */
+        #kikikoseiTable tbody td:not(.col-select), #kikimeisaiTable tbody td:not(.col-select) { background-color: var(--color-readonly-bg, #e7e7e7); }
+        .text-center { text-align: center; }
+
+        /* 選択行マーカー列（MCM1002U1準拠：非選択時=行番号、選択時=▶インジケータ） */
+        .data-grid th.col-select, .data-grid td.col-select { text-align: center; padding: 0; }
+        .row-select-label {
+            position: relative; display: inline-flex; align-items: center; justify-content: center;
+            width: 100%; height: 100%; min-height: 18px; cursor: pointer;
+        }
+        .row-select-radio { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+        .row-marker {
+            position: relative; display: inline-block; width: 100%; height: 100%;
+            text-align: right; padding-right: 8px; box-sizing: border-box; line-height: 20px;
+        }
+        .row-marker .row-no { color: #333; font-size: 11px; }
+        /* [MCM1002U1準拠] 選択時も行番号は消さず、▶マーカーを左側に重ねて表示する */
+        .row-select-radio:checked + .row-marker::before {
+            content: "▶"; color: #000; position: absolute; left: 4px; top: 0; bottom: 0;
+            display: flex; align-items: center; font-size: 10px;
+        }
+
+        /* ===== ボタン行（VB版配置：見積作成検索画面へ/前へ = 左下, 依頼書発行/登録 = 右下） ===== */
+        .toolbar {
+            padding: 8px; display: flex; gap: 6px; align-items: center;
+        }
+        .toolbar .spacer { flex-grow: 1; }
+        /* ボタンの寸法・配色（白系の標準配色、非活性配色）は mcm1002u-grid.css（共通仕様6.3章）で指定する */
+        .btn {
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+        }
+    </style>
+    <!-- MCM1002U 専用：見出し帯・ボタン・グリッドの共通スタイル／グリッド操作（並び替え・列幅・行高・列固定・キー操作） -->
+    <link rel="stylesheet" th:href="@{/css/mcm1002u-grid.css}"/>
+    <script th:src="@{/js/mcm1002u-grid.js}"></script>
+    <!-- ブラウザの入力履歴（オートコンプリート）の候補を出さない（全画面共通。この画面は common.js を読み込まないため直接読み込む） -->
+    <script th:src="@{/js/mcm-autocomplete-off.js(v=20261027)}"></script>
+</head>
+<!-- mcm1002u-screen：common.css の共通仕様5.9 色定義（CSS変数）をこの画面に適用する -->
+<body class="mcm1002u-screen">
+
+<!-- ヘッダー（MCM1001U 準拠：紫帯・左=戻る/右=閉じる） -->
+<header class="header">
+    <div class="header-left">
+        <!-- 【#374】URL直接アクセス時はセッションの前回情報を復元しないよう、Screen1の初期表示へ遷移する -->
+        <!-- data-sort-carry：MCM1002U1 へ戻るリンク（MCM1002U1 の並び替え状態を引き継ぐ） -->
+        <a th:href="${directAccess} ? @{/mcm1002u} : @{/mcm1002u/back(tabId=${tabId})}" class="btn-close" data-sort-carry>戻る</a>
+    </div>
+    <div class="header-center">
+        <h1>見積依頼機器選定（MCM1002U2）</h1>
+    </div>
+    <div class="header-right">
+        <!-- 機密区分表示（赤文字） -->
+        <span class="confidential-mark">Confidential(秘)</span>
+        <!-- 【MCM0001U準拠】ログインユーザー表示：担当者名（ログインID）。値はBaseController.setCommonAttributesが設定 -->
+        <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+        <a th:href="@{/menu}" class="btn-close" id="btnClose2">閉じる</a>
+    </div>
+</header>
+<!-- 【不具合修正】メニューから別のタブで開いた場合は、「閉じる」でタブを閉じる（他画面と同じ。common.js の closeTab と同じ処理）。
+     この画面は common.js を読み込まないため、従来は通常のリンクとして /menu へ遷移し、タブが閉じずにメニューが表示されていた。
+     メニュー経由以外（呼出元のタブが無い）で開いた場合は、従来どおり /menu へ遷移する -->
+<!-- 入力エラー等で入力内容を引き継いで表示し直した印（未登録の変更が残っているため、変更ありとして扱う） -->
+<span id="mcm1002u2Restored" hidden th:if="${formRestored != null and formRestored}"></span>
+<script th:inline="javascript">
+    /*
+     * 【VB版準拠】CPBaseForm.CloseButton_Click → Me.Close() → FormClosing → CheckChangeStatus()
+     *   画面の入力に変更がある場合（ChangeStatus。登録が完了すると解除）は、
+     *   FWM_0016「データが変更されています。破棄されますがよろしいですか？」で確認し、キャンセルなら閉じない。
+     *   戻るボタン（BackButton_Click）も同じ確認を行ってから前の画面に戻る。
+     *   変更の有無は、画面表示時と押下時の送信内容（見積情報の入力欄）を比べて判定する
+     *   （登録後は画面を表示し直すため、登録で変更なしに戻る）。
+     */
+    var mcm1002u2InitialSnapshot = null;
+    function mcm1002u2Snapshot() {
+        var f = document.getElementById('mainForm');
+        if (!f) return '';
+        return Array.from(new FormData(f)).map(function (p) { return p[0] + '=' + p[1]; }).join('&');
+    }
+    window.addEventListener('load', function () { mcm1002u2InitialSnapshot = mcm1002u2Snapshot(); });
+    function mcm1002u2IsDirty() {
+        if (document.getElementById('mcm1002u2Restored')) return true;
+        return mcm1002u2InitialSnapshot !== null && mcm1002u2Snapshot() !== mcm1002u2InitialSnapshot;
+    }
+    /*
+     * 【VB準拠】変更ステータス（VB: CPBaseForm.ChangeStatus / CPCoreUserControl.IsChangedStatus）。
+     *   登録・依頼書発行の更新対象チェック（updateMethod：If Not changedFlg Or Not Not Me.IsChangedStatus() Then）に使う。
+     *   VB版は ChangedCheckIsThrough=False のグリッド（見積情報・機器構成パターン・機器構成明細）のセルを利用者が編集して
+     *   値が変わると（CPDataGridView：CellBeginEdit 後の CellValueChanged）True になり、値を元に戻しても True のまま。
+     *   機器構成パターン・機器構成明細は ReadOnly=True で編集できないため、対象は見積情報グリッドの入力欄だけ
+     *   （回答希望日・8H・24H・点検有・点検可能曜日・点検夜間対応有・保守方法・パック契約・店舗直契約）。
+     *   False に戻るのは画面を表示し直したとき（画面遷移、更新件数1件以上の押下後の再表示）で、初期値はサーバーから受け取る。
+     *   閉じる・戻るの確認（mcm1002u2IsDirty：表示時と押下時の値の比較）とは別のフラグとし、そちらの動きは変えない。
+     */
+    var mcm1002u2ChangeStatus = /*[[${changeStatus != null and changeStatus}]]*/ false;
+    function mcm1002u2CellValue(el) { return el.type === 'checkbox' ? String(el.checked) : String(el.value); }
+    function mcm1002u2IsTargetInput(el) {
+        var table = document.getElementById('mitsumoriTable');
+        if (!el || !table || !table.tBodies[0] || !table.tBodies[0].contains(el)) return false;
+        if (el.tagName === 'SELECT') return true;
+        return el.tagName === 'INPUT' && el.type !== 'hidden' && el.type !== 'radio';
+    }
+    /* 入力欄の値が表示時の値から変わっていれば変更ありにする（一度立てたら下ろさない） */
+    function mcm1002u2NoteChange(el) {
+        if (!mcm1002u2IsTargetInput(el) || el.disabled || el.__mcmInitValue === undefined) return;
+        if (mcm1002u2CellValue(el) !== el.__mcmInitValue) mcm1002u2ChangeStatus = true;
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        var table = document.getElementById('mitsumoriTable');
+        if (!table || !table.tBodies[0]) return;
+        var tbody = table.tBodies[0];
+        tbody.querySelectorAll('input, select').forEach(function (el) {
+            if (mcm1002u2IsTargetInput(el)) el.__mcmInitValue = mcm1002u2CellValue(el);
+        });
+        /* チェックボックスは切り替えた時点（Space キーによる切替はグリッド操作から change が送られる）、
+           回答希望日・プルダウンはセルを離れた時点（編集の確定。Esc で元に戻した場合は変更なし）で判定する */
+        tbody.addEventListener('change', function (e) {
+            if (e.target && e.target.type === 'checkbox') mcm1002u2NoteChange(e.target);
+        });
+        tbody.addEventListener('focusout', function (e) { mcm1002u2NoteChange(e.target); });
+    });
+    /* ボタン押下時の変更ステータス。編集中のセル（フォーカスがある入力欄）は確定したものとして扱う
+       （VB版もボタンをクリックするとグリッドの編集が確定して CellValueChanged が起きる） */
+    function mcm1002u2IsChangedStatus() {
+        mcm1002u2NoteChange(document.activeElement);
+        return mcm1002u2ChangeStatus;
+    }
+    /* 変更があれば FWM_0016 で確認し、OK なら proceed を呼ぶ（変更が無ければすぐ呼ぶ） */
+    function mcm1002u2ConfirmDiscard(proceed) {
+        if (!mcm1002u2IsDirty()) { proceed(); return; }
+        var lib = window.McmNotifications;
+        var text = (lib && typeof lib.text === 'function' && lib.text('FWM_0016'))
+            || 'データが変更されています。破棄されますがよろしいですか？';
+        if (!lib) { if (window.confirm(text)) proceed(); return; }
+        lib.confirm(text).then(function (ok) { if (ok) proceed(); });
+    }
+    document.getElementById('btnClose2').addEventListener('click', function (e) {
+        e.preventDefault();
+        var href = this.href;
+        mcm1002u2ConfirmDiscard(function () {
+            // 【不具合修正】メニューから別のタブで開いた場合は、タブを閉じる（他画面と同じ。common.js の closeTab と同じ処理）。
+            //   この画面は common.js を読み込まないため、従来は通常のリンクとして /menu へ遷移し、タブが閉じずにメニューが表示されていた。
+            //   メニュー経由以外（呼出元のタブが無い）で開いた場合は、従来どおり /menu へ遷移する
+            var opener = null;
+            try { opener = (window.opener && !window.opener.closed) ? window.opener : null; } catch (ex) { opener = null; }
+            if (opener) {
+                window.close();
+                setTimeout(function () { if (!window.closed) window.location.href = href; }, 0);
+                return;
+            }
+            window.location.href = href;
+        });
+    });
+    (function () {
+        var back = document.querySelector('header .btn-close[data-sort-carry]');
+        if (!back) return;
+        back.addEventListener('click', function (e) {
+            if (!mcm1002u2IsDirty()) return;   // 変更が無ければ従来どおりリンクで戻る
+            e.preventDefault();
+            var href = this.href;
+            mcm1002u2ConfirmDiscard(function () { window.location.href = href; });
+        });
+    })();
+</script>
+
+<!-- メッセージ -->
+<th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+
+<!--
+  【#373対応】依頼書発行（登録成功）後にExcel帳票の自動ダウンロードを開始する。
+  excelDownloadUrlはMcm1002uController#iraishoがFlash属性として設定する
+  （/mcm1001p/download が対応するMCM1001P帳票コントローラー）。
+-->
+<a th:if="${excelDownloadUrl != null}" th:href="@{${excelDownloadUrl}}"
+   id="excelDownloadLink" style="display:none;">依頼書ダウンロード</a>
+<script th:if="${excelDownloadUrl != null}">
+    document.addEventListener('DOMContentLoaded', function () {
+        var link = document.getElementById('excelDownloadLink');
+        if (link) { link.click(); }
+    });
+</script>
+
+<!-- ヘッダ情報（読み取り専用） -->
+<div class="info-panel">
+    <div class="info-item"><label>納入先コード</label>
+        <input type="text" th:value="${form.nonyusakiCd}" readonly class="readonly-field" style="width:110px"/></div>
+    <div class="info-item"><label>納入先名</label>
+        <input type="text" th:value="${form.nonyusakiNk}" readonly class="readonly-field" style="width:410px"/></div>
+    <div class="info-item"><label>サポートID</label>
+        <input type="text" th:value="${form.supportId}" readonly class="readonly-field" style="width:62px"/></div>
+    <div class="info-item grow"><label>プラント名</label>
+        <input type="text" th:value="${form.plantNk}" readonly class="readonly-field"/></div>
+</div>
+
+<form id="mainForm" th:action="@{/mcm1002u/save}" th:object="${form}" method="post">
+    <!-- 【不具合修正 通番51】タブ単位の状態分離用識別子 -->
+    <input type="hidden" name="tabId" th:value="${tabId}"/>
+
+    <!-- ===== 見積情報 ===== -->
+    <div class="grid-section">
+        <div class="grid-section-title">&lt;&lt; 見積情報 &gt;&gt;</div>
+        <div class="grid-container grid-mitsumori">
+            <!-- data-frozen-cols：▶・見積依頼NO・取引先の3列を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <!-- data-can-update：参照権限の時はグリッド全体を読み取り専用にする（VB版 AuthorityIsThrough=False → ReadOnly=True）。下のスクリプトで使用 -->
+            <table class="data-grid" id="mitsumoriTable" data-frozen-cols="1" data-no-fill th:attr="data-can-update=${canUpdate}">
+                <thead>
+                    <tr>
+                        <th class="col-select" style="width:25px"></th>
+                        <th style="width:120px" class="sortable" data-sort-key="tmIraiNo">見積依頼NO<span class="sort-indicator"></span></th>
+                        <th style="width:230px" class="sortable" data-sort-key="torihikisakiNk">取引先<span class="sort-indicator"></span></th>
+                        <th style="width:100px" class="sortable" data-sort-key="kaitokizitsuDt" data-sort-type="date">回答希望日<span class="sort-indicator"></span></th>
+                        <th style="width:40px" class="sortable" data-sort-key="h8" data-sort-type="checkbox">8H<span class="sort-indicator"></span></th>
+                        <th style="width:44px" class="sortable" data-sort-key="h24" data-sort-type="checkbox">24H<span class="sort-indicator"></span></th>
+                        <th style="width:70px" class="sortable" data-sort-key="tenkenumu" data-sort-type="checkbox">点検有<span class="sort-indicator"></span></th>
+                        <th style="width:110px" class="sortable" data-sort-key="tenkenkanoyobi" data-sort-type="select">点検可能曜日<span class="sort-indicator"></span></th>
+                        <th style="width:110px" class="sortable" data-sort-key="yakantaioumu" data-sort-type="checkbox">点検夜間対応有<span class="sort-indicator"></span></th>
+                        <th style="width:110px" class="sortable" data-sort-key="hosyuhoho" data-sort-type="select">保守方法<span class="sort-indicator"></span></th>
+                        <th style="width:80px" class="sortable" data-sort-key="packFlg" data-sort-type="checkbox">パック契約<span class="sort-indicator"></span></th>
+                        <th style="width:80px" class="sortable" data-sort-key="tenpoFlg" data-sort-type="checkbox">店舗直契約<span class="sort-indicator"></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row, stat : *{mitsumoriRows}" th:attr="data-irai-key=${row.iraiKey}">
+                        <td class="col-select">
+                            <label class="row-select-label">
+                                <input type="radio" name="mitsumoriRowSelect" class="row-select-radio" th:checked="${stat.index == 0}"/>
+                                <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                            </label>
+                        </td>
+                        <td class="col-readonly-gray">
+                            <span th:text="${row.tmIraiNo}"></span>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].tmIraiId}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].tmIraiNo}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].iraiKey}"/>
+                        </td>
+                        <td class="col-readonly-gray">
+                            <span th:text="${row.torihikisakiNk}"></span>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].torihikisakiId}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].torihikisakiCd}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].torihikisakiNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].toritelNo}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].torifaxNo}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].torijigyosyoNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].torisyutantosyaNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].toriassistantNk}"/>
+                            <!-- 【不一致修正】NONYUSAKI_ID等はplantId由来のマスタ検索結果で
+                                 ユーザー編集項目ではないが、登録時にMCM_TM_MITSUMORIへ保存する
+                                 必要があるためhidden項目としてフォーム送信対象に含める。 -->
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyusakiId}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyusakiCd}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyusakiNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyusakijusyo1Nk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyusakijusyo2Nk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].plantId}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].supportId}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].plantNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyubusyoNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyutantosyaNk}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyutelNo}"/>
+                            <input type="hidden" th:field="*{mitsumoriRows[__${stat.index}__].nonyufaxNo}"/>
+                        </td>
+                        <td>
+                            <input type="text" class="kaitokizitsu-dt-input grid-input"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].kaitokizitsuDt}"/>
+                        </td>
+                        <!--
+                          【#471】元VB: If Me.copyFlg Then 8H/24H列.ReadOnly = True
+                            見積複製＋期間情報複写ありの場合のみ編集不可。
+                            見た目を「点検有」等の通常チェックボックスと揃えるためdisabledは使わず、
+                            onclick="return false;"でマウス・Spaceキーによる切替を抑止する。
+                            表示用チェックボックスはname無しで送信せず、値はhiddenで送信する
+                            （サーバー側でもrestoreLockedJikantai()で表示時の値へ戻す）。
+                        -->
+                        <td class="text-center" th:unless="${jikantaiLocked}">
+                            <input type="checkbox"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].h8}"/>
+                        </td>
+                        <td class="text-center col-readonly-gray" th:if="${jikantaiLocked}">
+                            <input type="checkbox" class="jikantai-locked" onclick="return false;"
+                                   aria-readonly="true" aria-label="8H（変更不可）"
+                                   th:checked="${row.h8}"/>
+                            <input type="hidden" th:name="|mitsumoriRows[${stat.index}].h8|" th:value="${row.h8}"/>
+                        </td>
+                        <td class="text-center" th:unless="${jikantaiLocked}">
+                            <input type="checkbox"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].h24}"/>
+                        </td>
+                        <td class="text-center col-readonly-gray" th:if="${jikantaiLocked}">
+                            <input type="checkbox" class="jikantai-locked" onclick="return false;"
+                                   aria-readonly="true" aria-label="24H（変更不可）"
+                                   th:checked="${row.h24}"/>
+                            <input type="hidden" th:name="|mitsumoriRows[${stat.index}].h24|" th:value="${row.h24}"/>
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].tenkenumu}"/>
+                        </td>
+                        <td>
+                            <!-- 【VB版準拠】MCM_TM_MITSUMORIDataGridView.AuthorityIsThrough=False：参照権限の時はプルダウンを使用不可にする。
+                                 disabled は送信されないため、依頼書発行（参照でも使用可）の送信値が変わらないよう同じ値を hidden で送る（MCM1005U と同じ方式） -->
+                            <input th:if="${!canUpdate}" type="hidden" th:name="|mitsumoriRows[${stat.index}].tenkenkanoyobi|" th:value="${row.tenkenkanoyobi}"/>
+                            <select class="grid-select" th:field="*{mitsumoriRows[__${stat.index}__].tenkenkanoyobi}" th:disabled="${!canUpdate}">
+                                <option th:each="opt : ${tenkenkanoyobiOptions}"
+                                        th:value="${opt.key}" th:text="${opt.value}"></option>
+                            </select>
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].yakantaioumu}"/>
+                        </td>
+                        <td>
+                            <!-- 【VB版準拠】参照権限の時は使用不可（同じ値を hidden で送る。上の点検可能曜日と同じ） -->
+                            <input th:if="${!canUpdate}" type="hidden" th:name="|mitsumoriRows[${stat.index}].hosyuhoho|" th:value="${row.hosyuhoho}"/>
+                            <select class="grid-select" th:field="*{mitsumoriRows[__${stat.index}__].hosyuhoho}" th:disabled="${!canUpdate}">
+                                <option th:each="opt : ${hosyuhohoOptions}"
+                                        th:value="${opt.key}" th:text="${opt.value}"></option>
+                            </select>
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].packFlg}"/>
+                        </td>
+                        <td class="text-center">
+                            <input type="checkbox"
+                                   th:field="*{mitsumoriRows[__${stat.index}__].tenpoFlg}"/>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ===== 機器構成パターン ===== (ReadOnly) -->
+    <div class="grid-section">
+        <div class="grid-section-title">&lt;&lt; 機器構成パターン &gt;&gt;</div>
+        <div class="grid-container grid-kosei">
+            <!-- data-frozen-cols：▶・機器構成名の2列を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table class="data-grid" id="kikikoseiTable" data-frozen-cols="1" data-no-fill>
+                <thead>
+                    <tr>
+                        <th class="col-select" style="width:25px"></th>
+                        <th style="width:300px" class="sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th>
+                        <th style="width:200px" class="sortable" data-sort-key="tehaiseiban">手配製番<span class="sort-indicator"></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row, stat : *{kikikoseiRows}"
+                        th:attr="data-kikikosei-id=${row.koseiKey},data-irai-key=${row.iraiKey}">
+                        <td class="col-select">
+                            <label class="row-select-label">
+                                <input type="radio" name="kikikoseiRowSelect" class="row-select-radio" th:checked="${stat.index == 0}"/>
+                                <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                            </label>
+                        </td>
+                        <td th:text="${row.kikikoseiNk}"></td>
+                        <td th:text="${row.tehaiseiban}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ===== 機器構成明細 ===== (ReadOnly) -->
+    <div class="grid-section">
+        <div class="grid-section-title">&lt;&lt; 機器構成明細 &gt;&gt;</div>
+        <div class="grid-container grid-meisai">
+            <!-- data-frozen-cols：▶・製造メーカー名・品名の3列を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table class="data-grid" id="kikimeisaiTable" data-frozen-cols="1" data-no-fill>
+                <thead>
+                    <tr>
+                        <th class="col-select" style="width:25px"></th>
+                        <th style="width:200px" class="sortable" data-sort-key="seizomakerNk">製造メーカー名<span class="sort-indicator"></span></th>
+                        <th style="width:300px" class="sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th>
+                        <th style="width:300px" class="sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th>
+                        <th style="width:55px" class="sortable" data-sort-key="suryoNm" data-sort-type="number">数量<span class="sort-indicator"></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row, stat : *{kikimeisaiRows}"
+                        th:attr="data-kikikosei-id=${row.koseiKey}">
+                        <td class="col-select">
+                            <label class="row-select-label">
+                                <input type="radio" name="kikimeisaiRowSelect" class="row-select-radio" th:checked="${stat.index == 0}"/>
+                                <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                            </label>
+                        </td>
+                        <td th:text="${row.seizomakerNk}"></td>
+                        <td th:text="${row.kikihinmeiNk}"></td>
+                        <td th:text="${row.kikikatashiki}"></td>
+                        <td style="text-align:right;" th:text="${row.suryoNm}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ボタン行（VB版ボタン配置準拠：取引先見積・契約検索画面へ/前へ = 左下, 依頼書発行/登録 = 右下） -->
+    <div class="toolbar">
+        <a th:href="@{/mcm1003u}" class="btn">取引先見積・契約検索画面へ</a>
+        <a th:href="${directAccess} ? @{/mcm1002u} : @{/mcm1002u/back(tabId=${tabId})}" class="btn" data-sort-carry>前へ</a>
+        <span class="spacer"></span>
+        <!-- 【不一致修正】元VB: IraisyoHakkoButton.AuthorityIsThrough=True（常時活性）。
+             参照権限時はクリック後の登録処理をサーバー側でスキップし帳票出力のみ行う。 -->
+        <!-- 【#374】URL直接アクセス時は対象データがないため非活性にする -->
+        <!-- 【VB版準拠】IraisyoHakkoButton_Click：登録処理を行う場合は MSG_0007 で確認してから送信する（confirmIraisho） -->
+        <!-- 【VB版準拠】updateMethod の更新対象チェック（Not changedFlg Or Not Not IsChangedStatus()）に使う、画面2の変更ステータス。
+             登録・依頼書発行の送信直前に mcm1002u2IsChangedStatus() の結果を設定する（初期値は表示時の変更ステータス） -->
+        <input type="hidden" name="screenChanged" id="iraishoScreenChanged" th:value="${changeStatus != null and changeStatus}"/>
+        <button type="submit" id="btnIraisho" th:formaction="@{/mcm1002u/iraisho}" class="btn" th:disabled="${directAccess}"
+                th:attr="data-can-update=${canUpdate},data-no-selection-change=${iraishoNoSelectionChange != null and iraishoNoSelectionChange},data-syusei=${mitsumoriSyusei != null and mitsumoriSyusei},data-jotai=${delivery?.jotai}"
+                onclick="return confirmIraisho(this)">依頼書発行</button>
+        <!-- 【変換元】UpdateButton (AuthorityIsThrough=False) -->
+        <!-- 【VB版準拠】afterUpdate：登録（登録ボタン・依頼書発行）の完了後は非活性（UpdateButton.Enabled = False） -->
+        <button type="submit" id="btnUpdate" class="btn" th:disabled="${!canUpdate or (updateLocked != null and updateLocked)}"
+                th:attr="data-no-selection-change=${iraishoNoSelectionChange != null and iraishoNoSelectionChange}"
+                onclick="return confirmUpdate(this)">登録</button>
+    </div>
+</form>
+
+<script th:inline="javascript">
+    /* 【変換元】Mcm1002u2Screen - 状態に応じた編集可否制御 */
+    document.addEventListener('DOMContentLoaded', function() {
+        var jotai = /*[[${delivery?.jotai}]]*/ '';
+        var mitsumoriFlg = /*[[${delivery?.mitsumoriFlg}]]*/ 1;
+
+        if (mitsumoriFlg === 3) { // SYUSEI
+            if (jotai !== '作成中' && jotai !== '依頼') {
+                // 編集不可にする
+                // 【不具合修正】hidden（取引先見積依頼ID等）まで disabled にすると送信されず、依頼書発行で帳票の対象が0件になり
+                //   何もダウンロードされなかった（状態「見積」「契約」）。VB版は読取専用でも DataSet の見積行で帳票を出力するため、
+                //   hidden は disabled にしない（画面で編集する入力欄・プルダウンだけを編集不可にする）
+                document.querySelectorAll('#mitsumoriTable input:not([type="hidden"]), #mitsumoriTable select')
+                    .forEach(function(el) { el.disabled = true; });
+                // 【不具合修正】VB版（Mcm1002u2Screen_Load）で不可視にするのは登録ボタン（UpdateButton.Visible = False）だけ。
+                //   従来は依頼書発行ボタンも含めて全ての送信ボタンを非表示にしていたため、依頼書発行を押した後の再表示で
+                //   依頼書発行ボタンが消えていた
+                var updateBtn = document.getElementById('btnUpdate');
+                if (updateBtn) updateBtn.style.display = 'none';
+            }
+        }
+    });
+</script>
+
+<script>
+// =========================================================================
+// 回答希望日の日付書式チェック（MCM0012U/MCM0013U準拠：yyyy/MM/dd）
+//   ・セル移動時（blur）：即時にエラーモーダルを表示してフォーカスを戻す
+//   ・登録／依頼書発行ボタン押下時：未入力欄も含め全件をまとめて検証する
+// =========================================================================
+// 【不具合修正 通番1165・1167・1170】全角空白含むトリム・1桁月日・実在日付検証（サーバーと一致）
+function trimDateInput(v) {
+    return String(v == null ? '' : v).replace(/^[\s\u3000]+|[\s\u3000]+$/g, '');
+}
+function isValidDateStringKaitokizitsu(v) {
+    v = trimDateInput(v);
+    if (!v) return true;
+    if (!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(v)) return false;
+    var p = v.split('/').map(function (n) { return parseInt(n, 10); });
+    if (p[0] < 1753 || p[1] < 1 || p[1] > 12 || p[2] < 1 || p[2] > 31) return false;
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    return d.getFullYear() === p[0] && (d.getMonth() + 1) === p[1] && d.getDate() === p[2];
+}
+
+function getKaitokizitsuValidationErrors() {
+    var errors = [];
+    document.querySelectorAll('.kaitokizitsu-dt-input').forEach(function (input) {
+        var v = trimDateInput(input.value);
+        if (v && !isValidDateStringKaitokizitsu(v)) {
+            errors.push('回答希望日はYYYY/MM/DDの書式で入力してください。');
+        }
+    });
+    return errors;
+}
+
+// 【不具合修正 通番1154】【VB準拠】8H・24H の未選択／両方選択を確認ダイアログ前にチェックする
+function get8H24HValidationErrors() {
+    var errors = [];
+    document.querySelectorAll('#mitsumoriTable tbody tr').forEach(function (tr) {
+        var h8 = tr.querySelector('input[type="checkbox"][name$=".h8"]');
+        var h24 = tr.querySelector('input[type="checkbox"][name$=".h24"]');
+        if (!h8 || !h24) return;
+        if (!h8.checked && !h24.checked) {
+            errors.push('保守契約時間帯を選択してください。');
+        } else if (h8.checked && h24.checked) {
+            errors.push('保守契約時間帯が複数選択されています。\n保守契約時間帯をひとつのみ選択してください。');
+        }
+    });
+    return errors;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // セル移動時（blur）チェック
+    document.querySelectorAll('.kaitokizitsu-dt-input').forEach(function (input) {
+        input.addEventListener('blur', function () {
+            var v = trimDateInput(this.value);
+            if (v && !isValidDateStringKaitokizitsu(v)) {
+                var self = this;
+                McmNotifications.error('回答希望日はYYYY/MM/DDの書式で入力してください。').then(function () {
+                    self.focus();
+                });
+            }
+        });
+    });
+
+    // 登録／依頼書発行ボタン押下時チェック（依頼書発行は確認ダイアログを持たないためsubmit時に検証する）
+    var mainForm = document.getElementById('mainForm');
+    if (mainForm) {
+        mainForm.addEventListener('submit', function (e) {
+            var errors = getKaitokizitsuValidationErrors();
+            if (errors.length > 0) {
+                e.preventDefault();
+                McmNotifications.error(errors.join('\n'));
+            }
+        });
+    }
+});
+
+// 【VB版準拠】依頼書発行ボタン押下時（IraisyoHakkoButton_Click）
+//   登録ボタンが使える（作成権限あり・登録ボタンが表示されている）場合は登録処理を行うため、
+//   updateMethod() と同じく MSG_0007「登録を実施します。よろしいですか？」で確認してから送信する。
+//   登録処理を行わない場合（参照権限・登録ボタン非表示）は確認せずに送信し、帳票出力のみ行う。
+// 【不具合修正 通番277】応答待ち中の二重送信防止フラグ（登録・依頼書発行共通）
+window.mcm1002u2Submitting = false;
+window.mcm1002u2SubmitDispatched = false;
+
+function confirmIraisho(button) {
+    if (window.mcm1002u2Submitting) return false;
+    var errors = getKaitokizitsuValidationErrors();
+    if (errors.length > 0) {
+        McmNotifications.error(errors.join('\n'));
+        return false;
+    }
+    var updateBtn = document.getElementById('btnUpdate');
+    // 登録ボタンが非活性（登録済み）の場合は登録処理を行わないため確認しない（VB版 If UpdateButton.Enabled = True Then）
+    var willUpdate = button.getAttribute('data-can-update') === 'true'
+        && updateBtn && updateBtn.style.display !== 'none' && !updateBtn.disabled;
+    // 【VB版準拠】画面2の変更ステータス（VB: IsChangedStatus。編集したら値を戻しても変更あり）。送信直前に設定する
+    //   （確認でキャンセルした場合は送信しないため、hidden の値は変えない）
+    var changed = mcm1002u2IsChangedStatus();
+    var setScreenChanged = function () {
+        var hidden = document.getElementById('iraishoScreenChanged');
+        if (hidden) hidden.value = changed ? 'true' : 'false';
+    };
+    if (!willUpdate) {
+        window.mcm1002u2Submitting = true;
+        setScreenChanged();
+        return true;
+    }
+    // 【VB版準拠】updateMethod：「修正」で「画面1の選定に変更が無い」または「画面2を編集した」場合（Not changedFlg Or IsChangedStatus）は
+    //   入力内容を登録しない。状態が「作成中」なら MSG_0007 で確認して状態だけ「依頼」にする。「依頼」なら確認せず何も登録しない
+    //   （どちらも帳票は画面の値で出力する）
+    var noTarget = button.getAttribute('data-syusei') === 'true'
+        && (button.getAttribute('data-no-selection-change') === 'true' || changed);
+    var jotai = button.getAttribute('data-jotai') || '';
+    if (noTarget && jotai !== '' && jotai !== '作成中') {
+        window.mcm1002u2Submitting = true;
+        setScreenChanged();
+        return true;
+    }
+    if (!noTarget) {
+        var jErrs = get8H24HValidationErrors();
+        if (jErrs.length > 0) {
+            McmNotifications.error(jErrs.join('\n'));
+            return false;
+        }
+    }
+    McmNotifications.confirm('登録を実施します。よろしいですか？').then(function (ok) {
+        if (!ok || window.mcm1002u2Submitting) return;
+        window.mcm1002u2Submitting = true;
+        setScreenChanged();
+        var form = button.form;
+        if (form.requestSubmit) {
+            form.requestSubmit(button);
+        } else {
+            form.action = button.getAttribute('formaction') || form.action;
+            form.submit();
+        }
+    });
+    return false;
+}
+
+// 登録ボタン押下時：先に日付書式・8H/24Hを検証し、問題なければ確認ダイアログを出す
+// 【不一致修正】元VB: updateMethod() の処理続行確認ダイアログ
+//   DisplayMessage(CPMessageConstant.MSG_0007)（タイトル「確認」、文言「登録を実施します。よろしいですか？」）。
+//   従来はブラウザ標準の confirm()（「登録しますか？」）を表示しておりVB版と異なっていたため、
+//   共通メッセージ部品（mcm-notifications.js）の確認ダイアログに置き換える。
+function confirmUpdate(button) {
+    if (window.mcm1002u2Submitting) return false;
+    var errors = getKaitokizitsuValidationErrors();
+    if (errors.length > 0) {
+        McmNotifications.error(errors.join('\n'));
+        return false;
+    }
+    // 【VB版準拠】updateMethod：「修正」で画面1の選定に変更が無く（Not changedFlg）、画面2も編集していない
+    //   （IsChangedStatus = False）場合は、CheckExistUpdated → CPDataNotChangedException → FWM_0010E「値が変更されていません。」。
+    //   確認（MSG_0007）より前に表示し、何も登録しない（サーバー側 save() でも同じ判定をする）。
+    //   画面2を編集した場合は通常の登録（確認 → 登録）
+    var changed = mcm1002u2IsChangedStatus();
+    if (button.getAttribute('data-no-selection-change') === 'true' && !changed) {
+        McmNotifications.error('値が変更されていません。');
+        return false;
+    }
+    var jErrs = get8H24HValidationErrors();
+    if (jErrs.length > 0) {
+        McmNotifications.error(jErrs.join('\n'));
+        return false;
+    }
+    McmNotifications.confirm('登録を実施します。よろしいですか？').then(function (ok) {
+        if (!ok || window.mcm1002u2Submitting) return;
+        window.mcm1002u2Submitting = true;
+        var hidden = document.getElementById('iraishoScreenChanged');
+        if (hidden) hidden.value = changed ? 'true' : 'false';
+        var form = button.form;
+        if (form.requestSubmit) {
+            form.requestSubmit(button);
+        } else {
+            form.submit();
+        }
+    });
+    return false;
+}
+</script>
+
+<script>
+// =========================================================================
+// 機器構成パターン → 機器構成明細 絞り込み表示（MCM1002U1準拠）
+//   機器構成パターンの行を選択すると、対応する機器構成IDの明細のみを
+//   「機器構成明細」グリッドに表示する。
+// =========================================================================
+
+// 指定された機器構成IDに対応する機器構成明細の行のみ表示する
+function filterKikimeisaiByKosei(kikikoseiId) {
+    document.querySelectorAll('#kikimeisaiTable tbody tr').forEach(function(tr) {
+        if (tr.hasAttribute('data-kikikosei-id')) {
+            tr.style.display = (tr.getAttribute('data-kikikosei-id') === kikikoseiId) ? '' : 'none';
+        }
+    });
+    renumberKikimeisaiGrid();
+    // 【VB版準拠】絞り込み後の機器構成明細は、表示中の先頭行に▶（現在行）を付ける
+    //   （VB版はリレーションの BindingSource で子グリッドの CurrentRow が先頭行になる）。
+    //   ▶はラジオの checked で表示する。従来はサーバー描画で checked にした行（全体の先頭行）のままで、
+    //   その行が非表示になると▶が見えなくなっていた。表示中の行に▶が無い時だけ先頭行のラジオを checked にする
+    //   （行選択のグレー（row-selected）は付けない。ラジオに value は無く、送信値は変わらない）。
+    var shownMeisai = Array.prototype.filter.call(document.querySelectorAll('#kikimeisaiTable tbody tr'), function(tr) {
+        return tr.hasAttribute('data-kikikosei-id') && tr.style.display !== 'none' && tr.querySelector('.row-select-radio');
+    });
+    if (shownMeisai.length && !shownMeisai.some(function(tr) { return tr.querySelector('.row-select-radio').checked; })) {
+        shownMeisai[0].querySelector('.row-select-radio').checked = true;
+    }
+    resetChildSelection(['kikimeisaiTable']);
+}
+
+// 表示されている行だけを対象に、左端マーカー列の行番号を1から振り直す
+function renumberKikimeisaiGrid() {
+    var table = document.getElementById('kikimeisaiTable');
+    if (!table || !table.tBodies[0]) return;
+    var no = 0;
+    table.tBodies[0].querySelectorAll('tr').forEach(function(tr) {
+        var noSpan = tr.querySelector('.row-no');
+        if (!noSpan) return; // データ0件時の表示行等は対象外
+        if (tr.style.display === 'none') return;
+        no++;
+        noSpan.textContent = String(no);
+    });
+}
+
+// =========================================================================
+// 【不一致修正】元VB: Mcm1002u2Screen_Load() リレーション設定
+//   見積情報と機器構成パターン（FK_MCM_TM_MITSUMORI_MCM_TM_KIKIKOSEI）
+//   機器構成パターンと機器構成明細（FK_MCM_TM_KIKIKOSEI_MCM_TM_KIKIMEISAI）
+//   見積情報の選択行に属する機器構成パターンのみを表示し、その先頭行の明細を表示する。
+// =========================================================================
+function selectKoseiRow(tr) {
+    var body = document.getElementById('kikikoseiTable').tBodies[0];
+    body.querySelectorAll('.row-select-radio').forEach(function(r) { r.checked = false; });
+    if (!tr) { filterKikimeisaiByKosei(null); return; }
+    var radio = tr.querySelector('.row-select-radio');
+    if (radio) { radio.checked = true; }
+    filterKikimeisaiByKosei(tr.getAttribute('data-kikikosei-id'));
+}
+
+function filterKikikoseiByMitsumori(iraiKey) {
+    var body = document.getElementById('kikikoseiTable').tBodies[0];
+    // 見積情報の選択切替で絞り込み直すときだけ、前回の行選択／セル選択のグレー表示を解除する
+    body.querySelectorAll('tr.row-selected').forEach(function(r) { r.classList.remove('row-selected'); });
+    body.querySelectorAll('td.cell-active, td.cell-selected').forEach(function(c) { c.classList.remove('cell-active', 'cell-selected'); });
+    var first = null;
+    var no = 0;
+    body.querySelectorAll('tr').forEach(function(tr) {
+        if (!tr.hasAttribute('data-kikikosei-id')) return;
+        var visible = tr.getAttribute('data-irai-key') === iraiKey;
+        tr.style.display = visible ? '' : 'none';
+        if (visible) {
+            no++;
+            var noSpan = tr.querySelector('.row-no');
+            if (noSpan) { noSpan.textContent = String(no); }
+            if (!first) { first = tr; }
+        }
+    });
+    selectKoseiRow(first);
+    resetChildSelection(['kikikoseiTable', 'kikimeisaiTable']);
+}
+
+// 行選択／セル選択（3グリッド共通）
+//   【共通仕様5章・9.1章対応】選択・キー操作・列幅・行高・列固定・並び替えは mcm1002u-grid.js（Mcm1002uGrid）で行う。
+//   ・左端▶マーカー列クリック → 行全体を選択行の色で表示(row-selected)
+//   ・データセルクリック       → そのセルのみ選択セルの色＋枠線で表示(cell-selected)。行選択とセル選択は排他
+//   ・見積情報（セル編集あり）：キー操作（Tab/矢印/Enter/F2/Esc/Space）・日本語入力の待機状態に対応する。
+//     現在行が変わったら（クリック・キー移動とも）従来どおり filterKikikoseiByMitsumori で機器構成パターンを絞り込む
+//   ・機器構成パターン・機器構成明細（表示専用）：クリックによる選択のみ（従来どおり）
+//   ・並び替えは行をDOM上で入れ替えるだけで、name のインデックス・hidden・data 属性は変更しない（送信値は元の行のまま）
+var gridHandles = {};   // setupRowCellSelection の戻り値（初期選択用）
+function resetChildSelection(ids) {
+    // 親グリッドの行が変わったら、子グリッドは初期表示と同じ位置（表示中の先頭行の▶の右隣のセル）を選択し直す
+    ids.forEach(function(id) {
+        var g = gridHandles[id];
+        if (g && g.selectInitialCell) g.selectInitialCell();
+    });
+}
+function setupRowCellSelection(gridId) {
+    if (gridId === 'mitsumoriTable') {
+        return gridHandles[gridId] = Mcm1002uGrid.setup(gridId, {
+            editable: true,
+            onRowChange: function(tr) {
+                if (tr.hasAttribute('data-irai-key')) { filterKikikoseiByMitsumori(tr.getAttribute('data-irai-key')); }
+            }
+        });
+    }
+    // 機器構成パターン・機器構成明細は入力欄が無いが、キー操作（矢印・Tab・Enter・▶列）を有効にするため editable:true で登録する
+    //   （入力欄が無いセルは選択のみで、文字入力・F2 では何も起きない）
+    return gridHandles[gridId] = Mcm1002uGrid.setup(gridId, {
+        editable: true,
+        onRowChange: gridId === 'kikikoseiTable' ? function(tr) {
+            if (tr.hasAttribute('data-kikikosei-id')) { filterKikimeisaiByKosei(tr.getAttribute('data-kikikosei-id')); }
+        } : null
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    setupRowCellSelection('mitsumoriTable');
+    setupRowCellSelection('kikikoseiTable');
+    setupRowCellSelection('kikimeisaiTable');
+
+    // 【共通仕様9.1章】並び替え状態の引き継ぎ（sessionStorage キー mcm1002uSort）
+    //   ・MCM1002U1 の並び替え状態（「次へ」送信時に保存）は、ここで取り出して預かり、
+    //     「前へ」「戻る」で MCM1002U1 に戻る時と、登録・依頼書発行でこの画面を再表示する時に戻す
+    //   ・この画面の並び替え状態は、登録・依頼書発行の送信（自画面への再表示：PRG）の直前に保存し、再表示後に並べ直す
+    var u1Sort = Mcm1002uGrid.takeSort('u1');
+    Mcm1002uGrid.restoreSort('u2');
+    document.querySelectorAll('a[data-sort-carry]').forEach(function(a) {
+        a.addEventListener('click', function() { Mcm1002uGrid.putSort('u1', u1Sort); });
+    });
+    document.addEventListener('submit', function(e) {
+        if (!e.target || e.target.id !== 'mainForm' || e.defaultPrevented) return;
+        Mcm1002uGrid.saveSort('u2');
+        Mcm1002uGrid.putSort('u1', u1Sort);
+    });
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    var koseiTable = document.getElementById('kikikoseiTable');
+    var mitsumoriTable = document.getElementById('mitsumoriTable');
+    if (!koseiTable || !koseiTable.tBodies[0]) return;
+    var body = koseiTable.tBodies[0];
+
+    body.addEventListener('click', function(e) {
+        var tr = e.target.closest('tr');
+        if (!tr || !body.contains(tr) || !tr.hasAttribute('data-kikikosei-id')) return; // データ行以外は対象外
+        selectKoseiRow(tr);
+    });
+
+    if (mitsumoriTable && mitsumoriTable.tBodies[0]) {
+        var mBody = mitsumoriTable.tBodies[0];
+        // 見積情報の行切替時の絞り込みは、クリック・キー移動とも setupRowCellSelection（onRowChange）で行う
+        // 初期表示：見積情報の先頭行（デフォルト選択済み）に合わせて絞り込む
+        var checkedRadio = mBody.querySelector('.row-select-radio:checked');
+        var checkedTr = checkedRadio ? checkedRadio.closest('tr') : null;
+        if (checkedTr && checkedTr.hasAttribute('data-irai-key')) {
+            filterKikikoseiByMitsumori(checkedTr.getAttribute('data-irai-key'));
+        } else {
+            filterKikikoseiByMitsumori(null);
+        }
+    } else {
+        filterKikikoseiByMitsumori(null);
+    }
+    // 初期選択：各グリッドの先頭行（絞り込み後は表示中の先頭行）の「▶の右隣のセル」をセル選択状態にする
+    resetChildSelection(['mitsumoriTable', 'kikikoseiTable', 'kikimeisaiTable']);
+});
+
+// =========================================================================
+// 【VB版準拠】参照権限の時は見積情報グリッドを読み取り専用にする
+//   【変換元】CPCoreUserControl.AuthorityControllComponent：MCM_TM_MITSUMORIDataGridView（AuthorityIsThrough=False）は
+//     参照権限の時 ReadOnly=True になり、回答希望日・チェックボックス・プルダウンのすべての列が変更できない。
+//     CPDataGridView.CellFormatting で読み取り専用のセルは背景がグレーになる。
+//   ・セルの選択・キー移動・行選択（子グリッドの絞り込み）はこれまでどおり使える
+//   ・回答希望日：常に readonly にし、値を変える入力（文字・貼り付け・削除・日本語入力）を止める
+//   ・チェックボックス：ON/OFF を変えさせない（送信値は表示時の値のまま）
+//   ・プルダウン：テンプレート側で disabled（同じ値は hidden で送信）
+// =========================================================================
+document.addEventListener('DOMContentLoaded', function () {
+    var table = document.getElementById('mitsumoriTable');
+    if (!table || table.getAttribute('data-can-update') !== 'false' || !table.tBodies[0]) return;
+    var tbody = table.tBodies[0];
+    table.classList.add('mitsumori-readonly');
+    function lockText() {
+        tbody.querySelectorAll('input.grid-input[type="text"]').forEach(function (i) { if (!i.readOnly) i.readOnly = true; });
+    }
+    lockText();
+    /* グリッドの編集開始処理（mcm1002u-grid.js の startEdit）が readonly を外しても付け直す */
+    new MutationObserver(lockText).observe(tbody, { subtree: true, attributes: true, attributeFilter: ['readonly'] });
+    tbody.addEventListener('beforeinput', function (e) { if (e.cancelable) e.preventDefault(); }, true);
+    tbody.addEventListener('click', function (e) {
+        var cb = e.target && e.target.closest ? e.target.closest('input[type="checkbox"]') : null;
+        if (cb && tbody.contains(cb)) e.preventDefault();
+    }, true);
+    tbody.addEventListener('keydown', function (e) {
+        var t = e.target;
+        if (!t || t.type === 'radio') return;   // ▶列（行選択）は止めない
+        var k = e.key || '';
+        if (t.type === 'checkbox' && (k === ' ' || k === 'Spacebar')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[vxzy]$/i.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        /* 編集開始・上書き入力につながるキー（文字・Space・F2・Delete・Backspace・日本語入力）は、
+           document で受けるグリッドのキー処理（mcm1002u-grid.js）より先にここで止める。矢印・Tab・Enter のセル移動は止めない */
+        if (e.isComposing || e.keyCode === 229 || k === 'F2' || k === 'Delete' || k === 'Backspace'
+                || (!e.ctrlKey && !e.metaKey && !e.altKey && k.length === 1)) {
+            e.preventDefault(); e.stopImmediatePropagation();
+        }
+    }, true);
+});
+</script>
+<script>
+/*
+ * 【不具合修正】読み込み中表示（画面中央のぐるぐる）が出なかった。
+ *   この画面は common.js を読み込まないため、共通の自動表示（submit 捕捉）が効いていなかった。
+ *   common.js と同じ見た目（common.css の .progress-overlay）で、登録・依頼書発行の送信時に表示する。
+ *   確認ダイアログ待ちで止めた送信（preventDefault 済み）と、別タブへの送信は対象外。
+ */
+(function () {
+    function overlay() {
+        var el = document.getElementById('mcmProgressOverlay');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'mcmProgressOverlay';
+            el.className = 'progress-overlay';
+            el.setAttribute('aria-hidden', 'true');
+            var spinner = document.createElement('div');
+            spinner.className = 'progress-spinner';
+            el.appendChild(spinner);
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+    document.addEventListener('submit', function (e) {
+        if (e.defaultPrevented || !e.target || e.target.tagName !== 'FORM') return;
+        if (e.target.id === 'mainForm') {
+            if (window.mcm1002u2SubmitDispatched) {
+                e.preventDefault();
+                return;
+            }
+            window.mcm1002u2Submitting = true;
+            window.mcm1002u2SubmitDispatched = true;
+        }
+        var s = e.submitter;
+        var target = (s && s.hasAttribute && s.hasAttribute('formtarget') ? s.getAttribute('formtarget') : e.target.getAttribute('target')) || '';
+        if (target && target.toLowerCase() !== '_self') return;
+        overlay().classList.add('is-active');
+    }, false);
+    var nativeSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function () {
+        if (this.id === 'mainForm') {
+            if (window.mcm1002u2SubmitDispatched) return;
+            window.mcm1002u2Submitting = true;
+            window.mcm1002u2SubmitDispatched = true;
+        }
+        var target = (this.getAttribute('target') || '').toLowerCase();
+        if (target === '' || target === '_self') overlay().classList.add('is-active');
+        return nativeSubmit.apply(this, arguments);
+    };
+    // ブラウザの「戻る」でキャッシュから復元された時は表示と二重送信フラグを消す
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) {
+            window.mcm1002u2Submitting = false;
+            window.mcm1002u2SubmitDispatched = false;
+            overlay().classList.remove('is-active');
+        }
+    });
+    // 【不具合修正 通番111】【VB準拠】AcceptButton なし。フォーム内の入力欄・ラジオ等での Enter で
+    //   先頭の送信ボタン（依頼書発行）が暗黙送信されるのを防ぐ（ボタン・リンク上の Enter は許可）。
+    document.addEventListener('DOMContentLoaded', function () {
+        var mainForm = document.getElementById('mainForm');
+        if (!mainForm) return;
+        mainForm.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.defaultPrevented) return;
+            var t = e.target;
+            if (!t) return;
+            var tag = t.tagName;
+            if (tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA') return;
+            if (tag === 'INPUT' && (t.type === 'submit' || t.type === 'button')) return;
+            e.preventDefault();
+        }, false);
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,764 @@
+/*
+ * 【変換元】Mcm1005uScreen.Designer.vb / Mcm1005uTabControl.Designer.vb
+ * 【説明】取引先契約内容（MCM1005U）固有スタイル
+ * 【レイアウト参照】MCM0017U 準拠
+ */
+
+/* MCM2005Uと同じ外周・タイトル。画面内に限定し、共通layoutは変更しない。 */
+.mcm1005u { margin:8px; font:12px "Yu Gothic UI","Meiryo UI",Meiryo,sans-serif; color:#333; background:#fff; }
+.mcm1005u > .header { display:grid; grid-template-columns:minmax(90px,1fr) auto minmax(90px,1fr); align-items:center; height:40px; min-height:40px; padding:0 10px; box-sizing:border-box; background:#453f78; color:#fff; }
+.mcm1005u > .header .header-center { text-align:center; }
+.mcm1005u > .header h1 { margin:0; font-size:18px; font-weight:bold; letter-spacing:2px; line-height:30px; color:#fff; }
+.mcm1005u > .header .header-left,.mcm1005u > .header .header-right { display:flex; align-items:center; }
+.mcm1005u > .header .header-right { justify-content:flex-end; }
+
+/* ── 契約ヘッダーエリア ── */
+.keiyaku-header {
+    background: #f5f5f5;
+    border: 1px solid #d5dbdb;
+    padding: 6px 10px;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.keiyaku-header .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.keiyaku-header .field-label {
+    color: #555;
+    white-space: nowrap;
+    min-width: 70px;
+}
+
+.keiyaku-header .field-value {
+    flex: 1;
+    min-width: 100px;
+}
+
+.keiyaku-header input[type="text"],
+.keiyaku-header input[type="date"] {
+    box-sizing: border-box;
+    height: 22px;
+    padding: 1px 4px;
+    font-size: 12px;
+    border: 1px solid #aaa;
+}
+
+.keiyaku-header input[readonly],
+.keiyaku-header textarea[readonly],
+.keiyaku-header .readonly-field {
+    background: var(--color-readonly-bg);
+    color: #555;
+}
+/* 【不具合修正】元VB: UpdateButton等.AuthorityIsThrough=False（参照専用権限で非活性）。
+   従来はボタンのみth:disabledで、単票・グリッドの全入力欄には制限がなく、参照権限のユーザーでも
+   自由に編集できてしまっていた（mcm0012uと同一パターン）。readonly/disabled時の背景色を
+   更新履歴欄と同じ薄い灰色（var(--color-readonly-bg)）に統一し、編集不可であることを視覚的にも分かるようにする。 */
+.keiyaku-header input[type="checkbox"]:disabled { opacity: .6; cursor: default; }
+
+.keiyaku-header textarea {
+    box-sizing: border-box;
+    font-size: 12px;
+    border: 1px solid #aaa;
+    resize: vertical;
+    padding: 2px 4px;
+}
+
+/* ── 期間タブ ── */
+.kikan-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    border-bottom: 2px solid #453f78;
+    margin-bottom: 0;
+    gap: 2px;
+    padding: 0 4px;
+}
+
+.kikan-tab {
+    display: inline-block;
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid #aaa;
+    border-bottom: none;
+    background: #f0f0f0;
+    border-radius: 3px 3px 0 0;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.kikan-tab:hover { background: #e5f1fb; }
+.kikan-tab:focus-visible { outline: 2px solid #0078d7; outline-offset: -2px; }
+.kikan-tab.active {
+    background: #453f78;
+    color: #fff;
+    border-color: #453f78;
+    font-weight: bold;
+}
+
+/* ── 期間タブ内コンテンツ ── */
+.kikan-panel {
+    border: 1px solid #453f78;
+    border-top: none;
+    padding: 6px 8px;
+    background: #fff;
+}
+
+.kikan-info-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 4px;
+    font-size: 12px;
+}
+
+.kikan-info-row .field-label {
+    white-space: nowrap;
+    color: #555;
+    min-width: 50px;
+}
+
+.kikan-info-row input[type="text"] {
+    box-sizing: border-box;
+    height: 22px;
+    padding: 1px 4px;
+    font-size: 12px;
+    border: 1px solid #aaa;
+}
+/* 【不具合修正】期間情報（開始日〜終了日・契約時間帯・期間備考）を参照権限時に編集不可にする。
+   契約ヘッダーと同じ薄い灰色（var(--color-readonly-bg)）で統一する。 */
+.kikan-info-row input[readonly],
+.kikan-info-row textarea[readonly] { background: var(--color-readonly-bg); color: #555; }
+
+.kikan-price-box {
+    border: 1px solid #ccc;
+    padding: 4px 8px;
+    font-size: 12px;
+    background: #fafafa;
+    display: inline-flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 180px;
+}
+
+.kikan-price-box .price-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.kikan-price-box input {
+    text-align: right;
+    width: 100px;
+    height: 20px;
+    border: 1px solid #aaa;
+    background: #fff;
+    font-size: 12px;
+}
+
+/* ── サブセクション共通ラベル ── */
+.sub-section-label {
+    font-weight: bold;
+    font-size: 12px;
+    color: #333;
+    margin: 6px 0 3px 0;
+    padding: 2px 4px;
+    border-left: 3px solid #453f78;
+    background: #f0f0f8;
+}
+
+/* ── 機器情報グリッド（読み取り専用） ── */
+.kikijoho-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    table-layout: fixed;
+}
+
+.kikijoho-grid th {
+    background: #eef2f5;
+    border: 1px solid #b0bec5;
+    padding: 3px 5px;
+    text-align: center;
+    white-space: nowrap;
+    font-weight: normal;
+}
+
+.kikijoho-grid td {
+    border: 1px solid #d5dbdb;
+    padding: 2px 5px;
+    vertical-align: middle;
+    height: 22px;
+    background: #f5f5f5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 列幅（Mcm1005uTabControl.Designer.vb準拠） */
+.kikijoho-grid .col-kn-nk        {  }
+.kikijoho-grid .col-maker        {  }
+.kikijoho-grid .col-hinmei       {  }
+.kikijoho-grid .col-katashiki    {  }
+.kikijoho-grid .col-suryo        {  text-align: right; }
+.kikijoho-grid .col-hyojun       {  text-align: right; }
+.kikijoho-grid .col-hyojunkei    {  text-align: right; }
+.kikijoho-grid .col-sikiri       {  text-align: right; }
+.kikijoho-grid .col-sikirikei    {  text-align: right; }
+.kikijoho-grid .col-tehai        {  }
+.kikijoho-grid .col-hosyu-jikan  {  }
+.kikijoho-grid .col-tenkenumu    {  text-align: center; }
+.kikijoho-grid .col-hosyuhoho    {  text-align: center; }
+.kikijoho-grid .col-servicekeitai{  text-align: center; }
+.kikijoho-grid .col-support-old  {  }
+.kikijoho-grid .col-support      {  }
+.kikijoho-grid .col-biko         {  }
+
+/* ── 点検グリッド ── */
+.tenken-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    table-layout: fixed;
+}
+
+.tenken-grid th,
+.tenken-grid td {
+    border: 1px solid #d5dbdb;
+    padding: 2px 4px;
+    vertical-align: middle;
+    height: 22px;
+}
+
+.tenken-grid th {
+    background: #eef2f5;
+    font-weight: normal;
+    text-align: center;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.tenken-grid .col-kn-nk      {  }
+.tenken-grid .col-hinmei     {  }
+.tenken-grid .col-katashiki  {  }
+.tenken-grid .col-kaisu      {  text-align: right; }
+.tenken-grid .col-tsuki      {  text-align: center; }
+.tenken-grid .col-yobi       {  text-align: center; }
+.tenken-grid .col-yakan      {  text-align: center; }
+.tenken-grid .col-biko       {  }
+.tenken-grid .col-dt         {  }
+.tenken-grid .col-by         {  }
+
+.tenken-grid input[type="text"],
+.tenken-grid input[type="number"],
+.tenken-grid select {
+    width: 100%;
+    box-sizing: border-box;
+    height: 20px;
+    font-size: 12px;
+    border: 1px solid #aaa;
+    padding: 0 3px;
+}
+/* 【不具合修正】点検情報グリッド（回数・可能曜日・備考）を参照権限時に編集不可にする。 */
+.tenken-grid input[readonly] { background: var(--color-readonly-bg); color: #555; }
+.tenken-grid input[type="checkbox"]:disabled { opacity: .6; cursor: default; }
+
+/* ── 支払情報エリア ── */
+.siharai-area {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.siharai-kaisu-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.siharai-kaisu-row input[type="text"] {
+    width: 40px;
+    height: 22px;
+    border: 1px solid #aaa;
+    font-size: 12px;
+    text-align: right;
+    padding: 1px 3px;
+}
+
+.tsuki-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 50px);
+    gap: 3px 8px;
+    margin-bottom: 6px;
+}
+
+.tsuki-grid label {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.siharai-biko textarea {
+    width: 400px;
+    height: 60px;
+    font-size: 12px;
+    border: 1px solid #aaa;
+    resize: vertical;
+    padding: 2px 4px;
+}
+/* 【不具合修正】支払情報（回数・月チェック・備考）を参照権限時に編集不可にする。 */
+.siharai-kaisu-row input[readonly],
+.siharai-biko textarea[readonly] { background: var(--color-readonly-bg); color: #555; }
+.tsuki-grid input[type="checkbox"]:disabled { opacity: .6; cursor: default; }
+
+/* ── 添付ファイルグリッド ── */
+.tenpu-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    table-layout: fixed;
+    margin-top: 4px;
+}
+
+.tenpu-grid th,
+.tenpu-grid td {
+    border: 1px solid #d5dbdb;
+    padding: 2px 5px;
+    vertical-align: middle;
+    height: 22px;
+}
+
+.tenpu-grid th {
+    background: #eef2f5;
+    font-weight: normal;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.tenpu-grid .col-filename     {  }
+.tenpu-grid .col-shoninjotai  {  text-align: center; }
+.tenpu-grid .col-action       {  text-align: center; }
+
+.tenpu-area-toolbar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+    align-items: center;
+}
+
+/* ── ボタンエリア ── */
+.btn-area-bottom {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 4px;
+    border-top: 1px solid #d5dbdb;
+    margin-top: 6px;
+}
+
+/* ── スクロール可能エリア ── */
+.kikan-scroll-area {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: calc(100vh - 380px);
+}
+
+.kikijoho-scroll {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 180px;
+    margin-bottom: 4px;
+}
+
+.tenken-scroll {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 130px;
+    margin-bottom: 4px;
+}
+
+/* 2026-09-25共通仕様: disabled色、見出し固定、VBの固定列、列幅変更 */
+.mcm1005u [hidden] { display: none !important; }
+.mcm1005u button:disabled { background:#f2f2f2 !important; color:#b0b0b0 !important; border-color:#dcdcdc !important; opacity:1 !important; cursor:default; }
+.mcm1005u .btn-primary:disabled,.mcm1005u .btn-henko:disabled { background:#d0d3d6 !important; color:#f0f0f0 !important; border-color:#b0b5ba !important; }
+.mcm1005u .keiyaku-header { background:white; }
+.mcm1005u table { border-collapse:separate; border-spacing:0; }
+.mcm1005u table thead th { position:sticky; top:0; z-index:3; background:var(--color-grid-header,#eef2f5); }
+.mcm1005u table tbody tr { background:white; }
+.mcm1005u table tbody tr:nth-child(odd) { background:white; }
+.mcm1005u .fixed-col { position:sticky; z-index:1; background:inherit; }
+.mcm1005u thead th.fixed-col { z-index:4; }
+.mcm1005u .col-resizer { position:absolute; top:0; right:0; width:6px; height:100%; cursor:col-resize; touch-action:none; z-index:6; }
+body.col-resizing { cursor:col-resize !important; }
+.mcm1005u table input { max-width:100%; box-sizing:border-box; }
+.mcm1005u .kikijoho-scroll,.mcm1005u .tenken-scroll { overflow:auto; }
+
+.mcm1005u .cell-selected { outline:2px solid #888; outline-offset:-2px; }
+.mcm1005u .tenken-grid .col-biko {  }
+.mcm1005u table th,.mcm1005u table td { height:24px; }
+.mcm1005u .sub-section-label { background:white; border-left:0; padding-left:0; }
+
+/* 共通仕様5.9：編集状態のreadonlyとは区別する。 */
+.mcm1005u .readonly-field { background:var(--color-readonly-bg); }
+.mcm1005u .tenken-grid td:focus { outline:2px solid #888; outline-offset:-2px; }
+
+.mcm1005u .tenken-grid input[data-grid-editable] { background:transparent; color:inherit; }
+.mcm1005u .kikijoho-grid td { background:inherit; }
+/* 回数（点検情報・支払情報）は必須色（青背景・赤太字）を使わず、白背景・黒文字で表示する。 */
+.mcm1005u input[name=tenkenkaisus], .mcm1005u input[name=siharaiKaisu] { background:#fff; color:#000; }
+.mcm1005u td.col-required { background:#fff; }
+.mcm1005u th.col-required { color:#000; font-weight:normal; }
+
+/* VB Designerの左右配置。Webの文字サイズを維持して収める。 */
+.mcm1005u .content { padding:4px 0; overflow-x:auto; }
+.mcm1005u #mainForm { min-width:1400px; }
+.mcm1005u .keiyaku-header { display:grid; grid-template-columns:minmax(620px, 44fr) minmax(740px, 56fr); gap:12px; padding:4px; border:0; }
+.mcm1005u .contract-left,.mcm1005u .contract-right { min-width:0; }
+.mcm1005u .contract-field { display:flex; align-items:center; gap:4px; min-width:0; min-height:24px; }
+.mcm1005u .contract-field .field-label { min-width:0; flex:0 0 auto; }
+.mcm1005u .contract-left > .contract-field .field-label { width:70px; }
+.mcm1005u .contract-field input:not([type=hidden]),.mcm1005u .contract-field textarea,.mcm1005u .contract-field .readonly-field { min-width:0; flex:1; width:100%; box-sizing:border-box; }
+.mcm1005u .contract-field .readonly-field { display:block; height:22px; padding:2px 4px; border:1px solid #aaa; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mcm1005u .contract-triplet { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.mcm1005u .contract-triplet .field-label { font-size:11px; width:70px; }
+.mcm1005u .contract-triplet .contract-field:last-child .field-label { width:88px; }
+.mcm1005u .contract-topline { display:grid; grid-template-columns:minmax(200px,320px) minmax(300px,1fr); gap:8px; }
+.mcm1005u .contract-topline > .contract-field > .field-label { width:70px; }
+.mcm1005u .audit-line .readonly-field:first-of-type { flex:0 0 118px; }
+.mcm1005u .contract-note-line { display:grid; grid-template-columns:86px minmax(0,1fr); gap:4px; align-items:start; }
+.mcm1005u .contract-note-line > label { display:flex; align-items:center; gap:2px; height:24px; white-space:nowrap; }
+.mcm1005u .contract-note-line .field-label { width:60px; }
+.mcm1005u .contract-note-line textarea { height:40px; resize:vertical; }
+.mcm1005u .period-summary { display:grid; grid-template-columns:minmax(600px,46fr) 320px minmax(270px,30fr); gap:4px 12px; align-items:start; }
+.mcm1005u .period-fields { grid-column:1 / 3; grid-row:1; gap:8px; margin:0; }
+.mcm1005u .period-fields .field-label { min-width:0; }
+.mcm1005u .period-fields > .field-label:first-child { width:70px; flex:none; }
+.mcm1005u .period-notes .field-label { min-width:74px; }
+.mcm1005u .period-notes { grid-column:1; grid-row:2; min-width:0; }
+.mcm1005u .period-notes .kikan-info-row { flex-wrap:nowrap; gap:4px; }
+.mcm1005u .period-notes textarea { width:100% !important; height:64px; min-width:0; box-sizing:border-box; }
+.mcm1005u .kikan-price-box { grid-column:2; grid-row:2; display:grid; grid-template-columns:120px 1fr; border:0; background:white; padding:0; min-width:0; }
+.mcm1005u .price-row { flex-direction:column; gap:0; }
+.mcm1005u .price-row:first-child { grid-column:1; grid-row:1 / 4; justify-content:start; }
+.mcm1005u .price-row:not(:first-child) { grid-column:2; flex-direction:row; align-items:center; }
+.mcm1005u .price-row input { box-sizing:border-box; }
+.mcm1005u .period-change { grid-column:3; grid-row:1; flex-wrap:nowrap; gap:4px; }
+.mcm1005u .period-change .field-label { min-width:0; }
+.mcm1005u .period-change .btn { margin-left:0 !important; padding:2px 8px; }
+.mcm1005u .kikan-panel,.mcm1005u .period-pane,.mcm1005u .period-bottom > section { min-width:0; }
+.mcm1005u .kikijoho-scroll { height:240px; max-height:none; }
+.mcm1005u .tenken-scroll { height:156px; max-height:none; }
+.mcm1005u table th,.mcm1005u table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-sizing:border-box; }
+.mcm1005u table { width:max-content; }
+.mcm1005u .kikijoho-grid td { background:var(--color-readonly-bg); }
+.mcm1005u .tenken-grid td.cell-selected { background:var(--color-grid-selected-cell); }
+.mcm1005u .tenken-grid td.col-required { background:#fff; }
+/* 参照権限（readonly）時も回数は白背景・黒文字 */
+.mcm1005u .tenken-grid input[name=tenkenkaisus][readonly], .mcm1005u .siharai-kaisu-row input[name=siharaiKaisu][readonly] { background:#fff; color:#000; }
+.mcm1005u .period-bottom { display:grid; grid-template-columns:minmax(0, 57fr) minmax(0, 43fr); gap:32px; }
+.mcm1005u .siharai-area { gap:20px; }
+.mcm1005u .tsuki-grid { margin-left:28px; grid-template-columns:repeat(3,56px); column-gap:12px; }
+.mcm1005u .siharai-biko { flex:1; min-width:0; }
+.mcm1005u .siharai-biko textarea { width:100% !important; box-sizing:border-box; height:80px; }
+.mcm1005u .attachment-scroll { overflow:auto; height:96px; }
+.mcm1005u .tenpu-area-toolbar { flex-wrap:wrap; justify-content:flex-end; }
+.mcm1005u .tenpu-area-toolbar input { min-width:0; max-width:230px; }
+.mcm1005u .sub-section-label { margin:4px 0 2px; }
+
+.mcm1005u .company-scroll { height:156px; overflow:auto; }
+.mcm1005u .company-grid { table-layout:fixed; font-size:12px; }
+.mcm1005u .company-grid th,.mcm1005u .company-grid td { border:1px solid #d5dbdb; padding:2px 4px; font-weight:normal; }
+.mcm1005u .company-grid td { background:var(--color-readonly-bg); }
+.mcm1005u .company-grid select { width:100%; height:20px; box-sizing:border-box; font:inherit; }
+.mcm1005u .company-grid select:disabled { background:var(--color-readonly-bg); }
+
+.mcm1005u .kikan-price-box { position:relative; padding-top:18px; }
+.mcm1005u .kikan-price-box::before { content:'≪仕切価格≫'; position:absolute; top:0; left:122px; }
+.mcm1005u .price-row span { white-space:nowrap; }
+.mcm1005u .company-grid select { pointer-events:none; }
+.mcm1005u .company-grid td.editing select { pointer-events:auto; }
+.mcm1005u .company-grid td.cell-selected { background:var(--color-grid-selected-cell); }
+
+.mcm1005u .tenken-grid td.col-required:has(input[readonly]:not([data-grid-editable])) { background:var(--color-readonly-bg); }
+
+.mcm1005u .tenpu-grid tbody tr.attachment-selected { background:var(--color-grid-selected); }
+
+.mcm1005u .period-audit { grid-column:3; grid-row:2; display:grid; grid-template-columns:54px 112px minmax(0,1fr); gap:2px; align-items:center; }
+.mcm1005u .period-audit .readonly-field { border:1px solid #aaa; height:20px; padding:1px 2px; box-sizing:border-box; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+/* 共通仕様5.1/5.2：先頭の行選択列。未選択時はマーカーを表示しない。 */
+.mcm1005u td.row-pointer { padding:0 4px; cursor:pointer; background:var(--color-readonly-bg); }
+/* MCM2004Uの44px行頭列：マーカー左寄せ、番号右寄せ。tdのtable-cellは維持する。 */
+.mcm1005u .row-head-content { display:flex; align-items:center; gap:2px; }
+.mcm1005u td.row-pointer .row-marker { visibility:hidden; flex:none; width:9px; font-size:12px; }
+/* ▶（現在行マーカー＝VB版 CurrentRow）は row-active で表示する。行選択（グレー）の tr.selected とは別クラス */
+.mcm1005u tr.row-active > td.row-pointer .row-marker { visibility:visible; }
+.mcm1005u table tbody tr.selected > td { background:var(--color-grid-selected) !important; }
+.mcm1005u td.row-pointer:focus-visible { outline:2px solid #555; outline-offset:-2px; }
+.mcm1005u table thead th.fixed-col { background:var(--color-grid-header,#eef2f5); }
+
+.mcm1005u td.row-pointer .row-number { visibility:visible; flex:1; text-align:right; color:#555; font-size:11px; }
+
+/* MCM3006Uのグリッド枠(#aaa)を参照。余白を含む各表の境界を明示する。 */
+.mcm1005u :is(.kikijoho-scroll,.company-scroll,.tenken-scroll) {
+    border:1px solid #aaa;
+    box-sizing:border-box;
+}
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid) :is(th,td) {
+    border:0;
+    border-right:1px solid #aaa;
+    border-bottom:1px solid #aaa;
+}
+
+/* 共通仕様5.9：グリッド空き領域（色はcommon.cssの変数で管理） */
+.mcm1005u .kikijoho-scroll,
+.mcm1005u .company-scroll,
+.mcm1005u .tenken-scroll,
+.mcm1005u .attachment-scroll {
+    background: var(--color-grid-empty-bg);
+}
+.mcm1005u .attachment-scroll { border:1px solid #aaa; box-sizing:border-box; }
+.mcm1005u .tenpu-grid { margin-top:0; }
+.mcm1005u table th,.mcm1005u table td { height:28px; }
+
+/* VB Designer: 標準価格は備考の上、下段の見出し・操作は同じ行。 */
+.mcm1005u .period-summary { grid-template-columns:minmax(650px,60fr) minmax(210px,16fr) minmax(270px,24fr); grid-template-rows:22px 22px 22px minmax(22px,auto); gap:2px 12px; }
+.mcm1005u .period-fields { grid-column:1; grid-row:1 / 3; display:grid; grid-template-columns:70px 80px 24px 80px 112px; grid-template-rows:22px 22px; gap:2px 8px; }
+.mcm1005u .period-fields > .field-label:first-child { grid-column:1; grid-row:1; }
+.mcm1005u .period-fields input[name=kaisiDts] { grid-column:2; grid-row:1; }
+.mcm1005u .period-fields input[name=kaisiDts] + span { grid-column:3; grid-row:1; }
+.mcm1005u .period-fields input[name=syuryoDts] { grid-column:4; grid-row:1; }
+.mcm1005u .period-fields input[name=syuryoDts] + .field-label { grid-column:1; grid-row:2; margin-left:0 !important; }
+.mcm1005u .period-fields input[name=keiyakujikantai] { grid-column:2; grid-row:2; }
+.mcm1005u .period-fields input[name=keiyakujikantai] + .field-label { grid-column:3 / 5; grid-row:2; margin-left:0 !important; text-align:right; }
+.mcm1005u .period-fields select { grid-column:5; grid-row:2; }
+.mcm1005u .period-notes { grid-column:1; grid-row:3 / 5; }
+.mcm1005u .period-notes .field-label { min-width:38px; }
+.mcm1005u .period-notes textarea { height:46px; }
+.mcm1005u .kikan-price-box { display:contents; }
+.mcm1005u .kikan-price-box::before { position:static; grid-column:2; grid-row:1; }
+.mcm1005u .price-row:first-child { grid-column:1; grid-row:1 / 3; justify-self:end; align-self:start; display:grid; grid-template-columns:40px 100px; grid-template-rows:22px 22px; gap:2px 4px; }
+.mcm1005u .standard-price-heading { grid-column:1 / 3; }
+.mcm1005u .standard-price-total { grid-column:1; grid-row:2; }
+.mcm1005u .price-row:first-child input { grid-column:2; grid-row:2; }
+.mcm1005u .price-row:nth-child(2) { grid-column:2; grid-row:2; }
+.mcm1005u .price-row:nth-child(3) { grid-column:2; grid-row:3; }
+.mcm1005u .price-row:nth-child(4) { grid-column:2; grid-row:4; }
+.mcm1005u .period-audit { grid-column:3; grid-row:3 / 5; }
+.mcm1005u .period-bottom { grid-template-columns:minmax(0, 61fr) minmax(0, 39fr); gap:12px; }
+.mcm1005u .payment-section { display:grid; grid-template-columns:210px minmax(0,1fr); grid-template-rows:28px auto; column-gap:12px; }
+.mcm1005u .payment-section > .sub-section-label { grid-column:1; grid-row:1; align-self:center; margin:0; }
+.mcm1005u .payment-section > div:not(.sub-section-label):has(.siharai-area),
+.mcm1005u .siharai-area, .mcm1005u .siharai-area > div:first-child { display:contents; }
+.mcm1005u .siharai-kaisu-row { grid-column:1; grid-row:1; justify-self:end; margin:0; }
+.mcm1005u .tsuki-grid { grid-column:1; grid-row:2; margin:0; grid-template-columns:repeat(3,56px); gap:3px 12px; align-self:start; padding-top:2px; }
+.mcm1005u .siharai-biko { grid-column:2; grid-row:1 / 3; display:grid; grid-template-rows:28px auto; }
+.mcm1005u .siharai-biko > div { align-self:center; }
+.mcm1005u .siharai-biko textarea { height:80px; }
+.mcm1005u .attachment-section { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:28px auto; gap:0 4px; }
+.mcm1005u .attachment-section > .sub-section-label { grid-column:1; grid-row:1; align-self:center; margin:0; }
+.mcm1005u .tenpu-area-toolbar { grid-column:2; grid-row:1; flex-wrap:nowrap; margin:0; gap:4px; }
+.mcm1005u .tenpu-area-toolbar input { width:110px; }
+.mcm1005u .tenpu-area-toolbar .btn { flex:none; }
+.mcm1005u .attachment-scroll { grid-column:1 / 3; grid-row:2; height:80px; }
+
+/* 共通仕様5.9：編集不可の入力欄・表示専用欄（色はcommon.cssの変数で管理） */
+.mcm1005u input[readonly],
+.mcm1005u textarea[readonly],
+.mcm1005u .readonly-field {
+    background: var(--color-readonly-bg);
+    color: var(--color-readonly-text);
+}
+
+/* 共通仕様5.9：セル単体選択色（common.cssの --color-grid-selected-cell）を必須色・入力部品の背景より優先する。
+   ・td.col-required（必須色）は同じ詳細度で後に記述されていたため、回数セルで選択色が見えなかった。
+   ・回数の入力欄（必須色）や取引先のプルダウン（白）がセルを覆い、選択色が隠れていた。
+   編集中（点検：readonly解除中／取引先：td.editing）は入力部品を通常色のままにする。 */
+/* 表示専用セルはテンプレートのインライン style で読取専用色を指定しているため、!important で上書きする。 */
+.mcm1005u :is(.kikijoho-grid,.tenken-grid,.company-grid) tbody td.cell-selected { background:var(--color-grid-selected-cell) !important; }
+.mcm1005u .kikijoho-grid tbody td:focus-visible { outline:2px solid #888; outline-offset:-2px; }
+.mcm1005u :is(.tenken-grid,.company-grid) tbody td.cell-selected:not(.editing) :is(input[readonly],select) { background:var(--color-grid-selected-cell); }
+
+/* VB: 保守方法の右に期間別契約NO。日付行とは独立して項目間隔を揃える。 */
+.mcm1005u .period-detail-fields { grid-column:1 / -1; grid-row:2; display:flex; align-items:center; gap:8px; }
+.mcm1005u .period-detail-fields > .field-label:first-child { width:70px; flex:none; }
+.mcm1005u .period-detail-fields input[name=keiyakujikantai] { width:62px !important; text-align:right; }
+.mcm1005u .period-detail-fields .maintenance-label { width:54px; margin:0 !important; text-align:left !important; }
+.mcm1005u .period-detail-fields .period-contract-label { width:55px; }
+.mcm1005u .period-detail-fields .period-contract-no { width:100px; }
+.mcm1005u .period-detail-fields > :not([type=hidden]) { flex:none; }
+/* VB Designer: 機器表213px、保守表・点検表141px。見出しは通常文字で表の直上。 */
+.mcm1005u .kikijoho-scroll { height:213px; }
+.mcm1005u .company-scroll,.mcm1005u .tenken-scroll { height:141px; }
+.mcm1005u .period-pane > .sub-section-label { font-weight:normal; line-height:15px; height:15px; margin:4px 0 0; padding:0; }
+.mcm1005u .money-cell { text-align:right; }
+
+/* =====================================================================
+ * [共通化] MCM0016U・MCM0017U・MCM0019U の修正を適用（MCM_共通化適用手順.md A1〜C7）
+ *   色は common.css の CSS 変数（.mcm1005u／.mcm1005u-screen に定義）を既定値付きで使う。
+ * ===================================================================== */
+
+/* A1・A2：画面見出し帯（高さ30px・背景#453f78）。画面名は中央、左右の領域は同じ幅 */
+.mcm1005u > .header {
+    display:flex; align-items:center; justify-content:space-between;
+    height:30px; min-height:0; padding:0 10px; box-sizing:border-box;
+    background:#453f78; color:#fff;
+}
+.mcm1005u > .header .header-left,
+.mcm1005u > .header .header-right { display:flex; align-items:center; flex:1 1 0; min-width:0; }
+.mcm1005u > .header .header-right { justify-content:flex-end; }
+.mcm1005u > .header .header-center { flex:0 0 auto; text-align:center; }
+.mcm1005u > .header h1 { margin:0; font-size:15px; font-weight:bold; color:#fff; letter-spacing:2px; line-height:22.5px; }
+/* A3：機密区分表示（赤文字）・ログインユーザー表示 */
+.mcm1005u > .header .confidential-mark { font-size:13px; color:#FF0000; margin-right:20px; white-space:nowrap; }
+.mcm1005u > .header .login-user { font-size:13px; margin-right:12px; white-space:nowrap; }
+/* A4：見出し帯内のボタン（戻る・閉じる）。hover は薄い灰色（帯の外のボタンの薄い青とは異なる） */
+.mcm1005u > .header .btn-close {
+    padding:0 18px; line-height:20px; font-size:12px; white-space:nowrap; flex:0 0 auto;
+    background-color:#fff; color:#000; border:1px solid #adadad; border-radius:2px; text-decoration:none;
+}
+.mcm1005u > .header .btn-close:hover { background-color:#e5e5e5; border-color:#adadad; }
+.mcm1005u > .header .btn-close:active { background-color:#cccccc; border-color:#adadad; }
+
+/* A5：帯の外のボタン（登録・申請・契約発行・ロック解除・ファイル追加/削除・変更） */
+.mcm1005u :is(.btn-area-bottom, .tenpu-area-toolbar, .period-change) .btn,
+.mcm1005u #saveBtn, .mcm1005u #sinseiBtn, .mcm1005u #reportBtn {
+    background-color:#fff; color:#000; border:1px solid #aaa; border-radius:2px;
+    padding:2px 16px; font-size:12px; min-width:70px; line-height:normal; cursor:pointer;
+}
+.mcm1005u .period-change .btn { margin-left:0 !important; padding:2px 16px; }
+.mcm1005u :is(.btn-area-bottom, .tenpu-area-toolbar, .period-change) .btn:hover:not(:disabled) { background-color:#e5f1fb; border-color:#0078d7; }
+.mcm1005u :is(.btn-area-bottom, .tenpu-area-toolbar, .period-change) .btn:active:not(:disabled) { background-color:#cce4f7; border-color:#005499; }
+.mcm1005u :is(.btn-area-bottom, .tenpu-area-toolbar, .period-change) .btn:disabled {
+    background-color:#f2f2f2 !important; color:#b0b0b0 !important; border-color:#dcdcdc !important; cursor:default; opacity:1 !important;
+}
+/* 登録ボタン群は右寄せ・上4px・下0 */
+.mcm1005u .btn-area-bottom { justify-content:flex-end; padding:4px 4px 0; margin-top:0; }
+/* ファイル削除（行削除相当）の上下余白 2px */
+.mcm1005u .tenpu-area-toolbar .btn { margin:2px 0; }
+
+/* B1・B2：グリッドの配色と罫線（右・下のみ、左端列だけ左も） */
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) :is(th,td) {
+    border:1px solid #aaa; border-top:0; border-left:0;
+}
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) tr > :first-child { border-left:1px solid #aaa; }
+.mcm1005u :is(.kikijoho-scroll,.company-scroll,.tenken-scroll,.attachment-scroll) { background:var(--color-grid-empty-bg, #ababab); }
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) tbody td { background-color:#fff; }
+.mcm1005u :is(.kikijoho-grid,.company-grid) tbody td,
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) tbody td.row-pointer { background-color:var(--color-readonly-bg, #e7e7e7); }
+.mcm1005u .tenken-grid td.col-dt,
+.mcm1005u .tenken-grid td.col-by { background-color:var(--color-readonly-bg, #e7e7e7); }
+/* 保守情報の編集可能なプルダウンのセルは明細セル既定の白（編集不可の期間は読取色のまま） */
+.mcm1005u .company-grid tbody td:has(> select:not(:disabled)) { background-color:#fff; }
+.mcm1005u table tbody tr.selected > td { background-color:var(--color-grid-selected, #ababab) !important; }
+.mcm1005u .tenpu-grid tbody tr.attachment-selected > td { background-color:var(--color-grid-selected, #ababab) !important; }
+/* 選択セル：背景＋内側2pxの枠（共通仕様5.9・5.10） */
+.mcm1005u :is(.kikijoho-grid,.tenken-grid,.company-grid) tbody td.cell-selected {
+    background-color:var(--color-grid-selected-cell, #ababab) !important;
+    outline:2px solid var(--color-grid-selected-border, #ababab); outline-offset:-2px;
+}
+.mcm1005u .cell-selected { outline:2px solid var(--color-grid-selected-border, #ababab); outline-offset:-2px; }
+.mcm1005u .tenken-grid td:focus,
+.mcm1005u .company-grid td:focus { outline:none; }
+.mcm1005u :is(.tenken-grid,.company-grid) tbody td.cell-selected:focus { outline:2px solid var(--color-grid-selected-border, #ababab); outline-offset:-2px; }
+.mcm1005u .kikijoho-grid tbody td:focus-visible { outline:2px solid var(--color-grid-selected-border, #ababab); outline-offset:-2px; }
+/* 編集中のセルは白背景（入力欄も通常色） */
+.mcm1005u :is(.tenken-grid,.company-grid) tbody td.editing { background-color:#fff !important; }
+.mcm1005u :is(.tenken-grid,.company-grid) tbody td.cell-selected :is(input[data-grid-editable], select) { background-color:transparent; }
+
+/* B3：見出し行・明細行・入力欄の高さと文字サイズ */
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) { font-size:12px; }
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) thead th {
+    padding:0 4px; height:16px; line-height:18px; font-weight:normal; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+    position:sticky; top:0;
+}
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) tbody td {
+    height:21px; line-height:20px; padding:0 4px; vertical-align:middle;
+}
+.mcm1005u :is(.company-grid,.tenken-grid) tbody td:has(> input[type=text], > select) { padding:0; }
+.mcm1005u .tenken-grid td.col-dt,
+.mcm1005u .tenken-grid td.col-by { font-size:11px; }
+.mcm1005u :is(.company-grid,.tenken-grid) tbody td > input[type=text],
+.mcm1005u :is(.company-grid,.tenken-grid) tbody td > select {
+    display:block; width:100% !important; height:20px; line-height:20px; margin:0; padding:0 3px;
+    border:0; box-sizing:border-box; font:inherit; font-size:12px; color:inherit;
+}
+.mcm1005u :is(.company-grid,.tenken-grid) tbody td > input[type=text]:focus,
+.mcm1005u :is(.company-grid,.tenken-grid) tbody td > select:focus { outline:none; box-shadow:none; }
+.mcm1005u .tenken-grid tbody td > input[type=checkbox] { display:block; width:13px; height:13px; margin:0 auto; }
+/* ▶列：マーカー20px＋行番号 */
+.mcm1005u td.row-pointer { padding:0 2px; }
+.mcm1005u td.row-pointer .row-marker { flex:0 0 20px; width:20px; text-align:center; font-size:12px; line-height:20px; }
+/* プルダウンは2クリック目（編集中）だけ操作できる（1クリック目はセル選択） */
+.mcm1005u :is(.tenken-grid,.company-grid) select { pointer-events:none; }
+.mcm1005u :is(.tenken-grid,.company-grid) td.editing select { pointer-events:auto; }
+
+/* C4：選択中セルの入力欄は IME 待機のため readonly を外すが、見た目は選択状態のまま（キャレット・反転を出さない） */
+.mcm1005u :is(.tenken-grid,.company-grid) td.cell-selected input[data-grid-editable] { caret-color:transparent; cursor:default; }
+.mcm1005u :is(.tenken-grid,.company-grid) td.cell-selected input[data-grid-editable]::selection { background:transparent; }
+.mcm1005u :is(.tenken-grid,.company-grid) input[data-grid-editable][readonly] { caret-color:transparent; cursor:default; }
+
+/* B4：列見出しクリックの並び替え。▲▼は見出しの右端（列幅調整のつまみの左）に黒で表示 */
+.mcm1005u thead th.sortable { cursor:default; user-select:none; }
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) thead th.sortable.sorted { padding-right:16px; }
+.mcm1005u thead th .sort-indicator {
+    position:absolute; top:0; right:6px; width:10px;
+    line-height:18px; text-align:center; font-size:9px; color:#000; pointer-events:none;
+}
+.mcm1005u th .col-resizer:hover { background:rgba(69,63,120,.25); }
+body.col-resizing * { user-select:none !important; }
+
+/* B8：明細行の高さの手動調整（▶列下端の掴みしろ） */
+.mcm1005u tbody td.row-pointer .row-resizer {
+    position:absolute; left:0; bottom:0; width:100%; height:4px;
+    cursor:row-resize; user-select:none; z-index:6;
+}
+.mcm1005u tbody td.row-pointer .row-resizer:hover { background:rgba(69,63,120,.25); }
+body.row-resizing, body.row-resizing * { cursor:row-resize !important; user-select:none; }
+.mcm1005u tbody tr.row-resized > td {
+    height:var(--row-h); line-height:min(20px, calc(var(--row-h) - 1px)); vertical-align:middle;
+}
+.mcm1005u tbody tr.row-resized > td > :is(input[type=text], select) { height:min(20px, calc(var(--row-h) - 1px)); line-height:min(20px, calc(var(--row-h) - 1px)); }
+.mcm1005u tbody tr.row-resized > td > input[type=checkbox] { height:min(13px, calc(var(--row-h) - 1px)); }
+.mcm1005u tbody tr.row-resized > td .row-marker { line-height:min(20px, calc(var(--row-h) - 1px)); }
+
+/* [グリッド見出しの書体] 見出し（th）のみブラウザ既定の書体（MCM0016Uと同じ）。文字サイズ・太さは変えない */
+th { font-family: initial; }
+
+/* ===== 共通仕様5.9：読み取り専用セルの色（背景 #e7e7e7／文字色 #444。VB版 CPDataGridView.CellFormatting：ReadOnly セルはグレー） ===== */
+.mcm1005u :is(.kikijoho-grid,.company-grid) tbody td:not(:has(> select:not(:disabled))),
+.mcm1005u .tenken-grid tbody td:is(.col-kn-nk,.col-hinmei,.col-katashiki,.col-dt,.col-by),
+.mcm1005u .tenken-grid tbody td.col-required:has(input[readonly]:not([data-grid-editable])),
+.mcm1005u .tenpu-grid tbody td:not(.row-pointer) { color: var(--color-readonly-text, #444); }
+/* 添付資料グリッドは全列が読み取り専用（VB版 ReadOnly=True） */
+.mcm1005u .tenpu-grid tbody td { background-color: var(--color-readonly-bg, #e7e7e7); }
+.mcm1005u td.row-pointer .row-number { color: var(--color-readonly-text, #444); }
+/* 参照権限（readonly）時の点検回数・支払回数も、読み取り専用の色（編集可能なセルの待機状態は除く） */
+.mcm1005u .tenken-grid input[name=tenkenkaisus][readonly]:not([data-grid-editable]),
+.mcm1005u .siharai-kaisu-row input[name=siharaiKaisu][readonly] { background: var(--color-readonly-bg, #e7e7e7); color: var(--color-readonly-text, #444); }
+/* 選択行・選択セルの文字は黒 */
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) tbody tr.selected > td,
+.mcm1005u :is(.kikijoho-grid,.company-grid,.tenken-grid,.tenpu-grid) tbody td.cell-selected,
+.mcm1005u .tenpu-grid tbody tr.attachment-selected > td { color: #000; }
+/* ===== 共通仕様5.9：エラー入力欄の背景色 ===== */
+.mcm1005u input.field-error, .mcm1005u textarea.field-error { background: var(--color-error-bg, #ffebee) !important; }
+/* ▶列にフォーカスが当たっても枠は出さない（選択状態は背景色で示す） */
+.mcm1005u td.row-pointer:focus, .mcm1005u td.row-pointer:focus-visible { outline: none; }
+
+/* 日付欄の未入力時の薄い文字（yyyy/MM/dd）を表示しない（VB版は表示しない）。
+   placeholder 属性自体は残す：日付の書式チェックなどが属性で日付欄を探す場合があるため、消さずに文字だけを透明にする（MCM0012U と同じ方法） */
+input[placeholder="yyyy/MM/dd"]::placeholder { color: transparent; opacity: 0; }

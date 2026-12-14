@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<!--
+  【変換元】Mcm1002u1Screen.vb / Mcm1002u1Screen.Designer.vb
+  MCM1002U — 取引先見積依頼機器選定 (1/2) — 機器構成/機器明細/個体明細 選択
+  【機能構成・ボタン配置】VB版(MCM1002U1)準拠
+  【デザイン】Web版他画面(MCM1006U等)準拠：紫帯ヘッダー + data-grid スタイル
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="_csrf" th:content="${_csrf != null} ? ${_csrf.token} : ''"/>
+    <meta name="_csrf_header" th:content="${_csrf != null} ? ${_csrf.headerName} : ''"/>
+    <title>見積依頼機器選定（MCM1002U1）</title>
+    <link rel="stylesheet" th:href="@{/css/common.css}" href="../../css/common.css"/>
+    <style>
+        body {
+            margin: 0; font-family: "Yu Gothic UI", "Meiryo UI", Meiryo, sans-serif; font-size: 13px;
+            /* [MCM1003U準拠] 画面外周パディング：ヘッダーを画面端から8px内側に配置する */
+            padding: 8px; box-sizing: border-box;
+        }
+
+        /* ===== ヘッダー（紫帯）。帯の高さ・画面名・帯内ボタンの寸法と配色は mcm1002u-grid.css（共通仕様1.1章）で指定する ===== */
+        .header, .btn-close { -webkit-user-select: none; user-select: none; }
+        .btn-close {
+            box-sizing: border-box;
+            display: inline-block; font-family: initial; color: #000; text-decoration: none;
+            background-color: #fff; border: 1px solid #adadad;
+            border-radius: 2px; box-shadow: inset 0 1px 0 #fff; cursor: pointer;
+        }
+
+        .info-panel {
+            background: #f5f5f5; border-bottom: 1px solid #ccc;
+            padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; font-size: 12px;
+        }
+        .info-item { display: flex; align-items: center; gap: 4px; }
+        .info-item label { color: #555; white-space: nowrap; }
+        /* 読み取り専用の項目：背景#e7e7e7・文字色#444（共通仕様5.9／共通-37） */
+        .info-item input.readonly-field {
+            background-color: var(--color-readonly-bg, #e7e7e7); color: var(--color-readonly-text, #444);
+            border: 1px solid #999; padding: 2px 4px; font-size: 12px;
+        }
+        .info-item.grow { flex: 1; min-width: 200px; }
+        .info-item.grow input.readonly-field { width: 100%; }
+
+        /* ===== ボタン行（VB版配置：見積作成検索画面へ = 左下, 次へ = 右下） ===== */
+        .toolbar {
+            padding: 0px 8px 0px; display: flex; gap: 6px; align-items: center;
+        }
+        .toolbar .spacer { flex-grow: 1; }
+        /* ボタンの寸法・配色（白系の標準配色、非活性配色）は mcm1002u-grid.css（共通仕様6.3章）で指定する */
+        .btn {
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+        }
+
+        .grid-section { margin: 0 8px 6px; }
+        .grid-section-title {
+            font-size: 12px; font-weight: bold; color: #000;
+            padding: 2px 8px; margin: 8px 0 4px; display: inline-block;
+        }
+
+        /* ===== 上段2カラム（機器構成パターン / 1セット分の構成明細） ===== */
+        .grid-row-top { display: flex; gap: 8px; margin: 0 8px; }
+        .grid-row-top .grid-section { flex: 1; margin: 0; min-width: 0; }
+
+        /* ===== グリッド（VB版 DataGridView 準拠：全マス格子線 + 濃いグレー外枠）
+           データ0件でも一定の大きさの枠を保つため、固定heightを指定する。 ===== */
+        .grid-container {
+            height: 300px; overflow-y: auto; overflow-x: auto;
+            border: 1px solid #808080;
+        }
+        .grid-container.grid-kotai { height: 360px; }
+        .grid-row-top .grid-container { height: 360px; }
+        /* 罫線（右・下のみ）・見出し行／明細行の高さ・文字サイズ12px・選択行／選択セルの色・列幅リサイズ・並び替え表示・
+           行高調整は mcm1002u-grid.css（共通仕様5章・9.1章）で指定する。列幅は colgroup（mcm1002u-grid.js）で持つ */
+        .data-grid { table-layout: fixed; }
+        .data-grid thead th {
+            background-color: #eef2f5; color: #000; /* グリッド見出しの背景は #eef2f5（新MCM用_共通.md 5.7章・他画面と同じ） */
+            text-align: left; font-weight: normal; white-space: nowrap;
+        }
+        .data-grid td.col-check { text-align: center; }
+
+        /* 選択行マーカー列（MCM1003U準拠：非選択時=行番号、選択時=▶インジケータ。No列は持たない） */
+        .data-grid th.col-select, .data-grid td.col-select { text-align: center; padding: 0; }
+        .row-select-label {
+            position: relative; display: inline-flex; align-items: center; justify-content: center;
+            width: 100%; height: 100%; min-height: 18px; cursor: pointer;
+        }
+        .row-select-radio { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+        .row-marker {
+            position: relative; display: inline-block; width: 100%; height: 100%;
+            text-align: right; padding-right: 8px; box-sizing: border-box; line-height: 20px;
+        }
+        .row-marker .row-no { color: #333; font-size: 11px; }
+        /* [MCM1003U準拠] 選択時も行番号は消さず、▶マーカーを左側に重ねて表示する */
+        .row-select-radio:checked + .row-marker::before {
+            content: "▶"; color: #000; position: absolute; left: 4px; top: 0; bottom: 0;
+            display: flex; align-items: center; font-size: 10px;
+        }
+        .error-panel {
+            background: #fdecea; border: 1px solid #f44336; color: #c62828;
+            padding: 6px 12px; margin: 4px 8px; border-radius: 3px; font-size: 12px;
+        }
+    </style>
+    <script th:src="@{/js/common.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/>
+    <script defer th:src="@{/js/mcm-notifications.js(v=20260910)}"></script>
+    <!-- MCM1002U 専用：見出し帯・ボタン・グリッドの共通スタイル／グリッド操作（並び替え・列幅・行高・列固定・キー操作） -->
+    <link rel="stylesheet" th:href="@{/css/mcm1002u-grid.css(v=20261118-ro1-th)}"/>
+    <script th:src="@{/js/mcm1002u-grid.js(v=20261118-init3)}"></script>
+</head>
+<!-- mcm1002u-screen：common.css の共通仕様5.9 色定義（CSS変数）をこの画面に適用する -->
+<body class="mcm1002u-screen">
+
+<!-- ヘッダー（MCM1001U 準拠：紫帯・左=戻る/右=閉じる） -->
+<header class="header">
+    <div class="header-left">
+        <a th:href="@{${form.returnUrl}}" class="btn-close">戻る</a>
+    </div>
+    <div class="header-center">
+        <h1>見積依頼機器選定（MCM1002U1）</h1>
+    </div>
+    <div class="header-right">
+        <!-- 機密区分表示（赤文字） -->
+        <span class="confidential-mark">Confidential(秘)</span>
+        <!-- 【MCM0001U準拠】ログインユーザー表示：担当者名（ログインID）。値はBaseController.setCommonAttributesが設定 -->
+        <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+        <a th:href="@{/menu}" class="btn-close">閉じる</a>
+    </div>
+</header>
+
+<!-- メッセージ表示 -->
+<th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+
+<!-- ヘッダ情報（読み取り専用） -->
+<div class="info-panel">
+    <div class="info-item"><label>納入先コード</label>
+        <input type="text" th:value="${form.nonyusakiCd}" readonly class="readonly-field" style="width:110px"/></div>
+    <div class="info-item"><label>納入先名</label>
+        <input type="text" th:value="${form.nonyusakiNk}" readonly class="readonly-field" style="width:410px"/></div>
+    <div class="info-item"><label>サポートID</label>
+        <input type="text" th:value="${form.supportId}" readonly class="readonly-field" style="width:62px"/></div>
+    <div class="info-item grow"><label>プラント名</label>
+        <input type="text" th:value="${form.plantNk}" readonly class="readonly-field"/></div>
+</div>
+
+<form id="mainForm" th:action="@{/mcm1002u/next}" th:object="${form}" method="post">
+
+    <input type="hidden" th:field="*{plantId}"/>
+    <input type="hidden" th:field="*{tmKeiyakujikanId}"/>
+    <input type="hidden" th:field="*{mitsumoriFlg}"/>
+    <input type="hidden" th:field="*{jotai}"/>
+    <input type="hidden" th:field="*{nonyusakiCd}"/>
+    <input type="hidden" th:field="*{nonyusakiNk}"/>
+    <input type="hidden" th:field="*{supportId}"/>
+    <input type="hidden" th:field="*{plantNk}"/>
+    <!-- 【不一致修正】nonyusakiId等はplantId由来のマスタ検索結果で、ユーザー編集項目
+         ではないが、「次へ」押下時にScreen2/saveAll()へ引き継ぐ必要があるため
+         hidden項目としてフォーム送信対象に含める。 -->
+    <input type="hidden" th:field="*{nonyusakiId}"/>
+    <input type="hidden" th:field="*{nonyusakijusyo1Nk}"/>
+    <input type="hidden" th:field="*{nonyusakijusyo2Nk}"/>
+    <input type="hidden" th:field="*{nonyubusyoNk}"/>
+    <input type="hidden" th:field="*{nonyutantosyaNk}"/>
+    <input type="hidden" th:field="*{nonyutelNo}"/>
+    <input type="hidden" th:field="*{nonyufaxNo}"/>
+    <!-- 【不一致修正】見積登録用のマスタ値（VB: torihikisaki配列のTMA_NONYUSAKI_CD等の出典）。
+         画面表示用（連携値）とは別に保持する。 -->
+    <input type="hidden" th:field="*{mitsumoriNonyusakiCd}"/>
+    <input type="hidden" th:field="*{mitsumoriNonyusakiNk}"/>
+    <input type="hidden" th:field="*{mitsumoriSupportId}"/>
+    <input type="hidden" th:field="*{mitsumoriPlantNk}"/>
+    <!-- 【不一致修正】元VB: MCM_TM_MITSUMORI.Rows(0) の既存取引先見積（修正・複製時の取引先見積依頼IDの引継ぎ判定） -->
+    <input type="hidden" th:field="*{existingTorihikisakiId}"/>
+    <input type="hidden" th:field="*{existingTmIraiId}"/>
+    <input type="hidden" th:field="*{existingTmIraiNo}"/>
+    <!-- 【不一致修正】returnUrlがhidden inputに無かったため、「次へ」送信時に
+         フォームのreturnUrlがnullでセッションに保存され、MCM1002U2から「前へ」で
+         戻った際に「戻る」リンク(MCM1001Uへの遷移先)が空になっていた。 -->
+    <input type="hidden" th:field="*{returnUrl}"/>
+    <!-- 【性能改善 B-19】明細行の内容は hidden で送信しない（約6MB・10万項目となり送信できなかったため）。
+         表示した内容はサーバーのセッションに保持し、「次へ」等ではチェック状態だけを送る。その照合用の識別子 -->
+    <input type="hidden" name="screen1Token" th:value="${screen1Token}"/>
+    <!-- 【不具合修正 通番51】タブ単位の状態分離用識別子 -->
+    <input type="hidden" name="tabId" th:value="${tabId}"/>
+
+    <!-- ===== 機器構成パターン / 1セット分の構成明細（画像同様に横並び） ===== -->
+    <div class="grid-row-top">
+    <div class="grid-section">
+        <div class="grid-section-title">&lt;&lt; 機器構成パターン &gt;&gt;</div>
+        <div class="grid-container">
+            <!-- data-frozen-cols：▶・選定チェック・機器構成名の3列を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table class="data-grid" id="koseiGrid" data-frozen-cols="3" data-no-fill>
+                <thead>
+                <tr>
+                    <th class="col-select" style="width:46px;"></th>
+                    <th class="col-check" style="width:32px;"></th>
+                    <th style="width:220px;" class="sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th>
+                    <th style="width:60px;" class="sortable" data-sort-key="setNm" data-sort-type="number">セット数<span class="sort-indicator"></span></th>
+                    <th style="width:50px;" class="sortable" data-sort-key="tani">単位<span class="sort-indicator"></span></th>
+                    <th style="width:120px;" class="sortable" data-sort-key="tehaiseiban">手配製番<span class="sort-indicator"></span></th>
+                    <th style="width:200px;" class="sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row, stat : *{kikikoseiRows}"
+                    th:id="'koseiRow_' + ${stat.index}"
+                    th:attr="data-kikikosei-id=${row.kikikoseiId}">
+                    <td class="col-select">
+                        <label class="row-select-label">
+                            <input type="radio" name="koseiRowSelect" class="row-select-radio" th:checked="${stat.index == 0}"/>
+                            <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                        </label>
+                    </td>
+                    <td class="col-check">
+                        <input type="checkbox"
+                               th:field="*{kikikoseiRows[__${stat.index}__].checked}"
+                               th:disabled="${form.readOnly}"
+                               class="kosei-check"
+                               onchange="onKoseiCheck(this)"/>
+                    </td>
+                    <td th:text="${row.kikikoseiNk}"></td>
+                    <td style="text-align:right;" th:text="${row.setNm}"></td>
+                    <td th:text="${row.tani}"></td>
+                    <td th:text="${row.tehaiseiban}"></td>
+                    <td th:text="${row.biko}"></td>
+                    <!-- 編集不可（disabled）のチェックボックスは送信されないため、チェック状態をhiddenで送る -->
+                    <input type="hidden" th:if="${form.readOnly}" th:name="|kikikoseiRows[${stat.index}].checked|" th:value="${row.checked}"/>
+                </tr>
+                <tr th:if="${#lists.isEmpty(form.kikikoseiRows)}">
+                    <td colspan="7" style="text-align:center;color:#999;padding:8px;">データがありません</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ===== 1セット分の構成明細 ===== -->
+    <div class="grid-section">
+        <div class="grid-section-title">&lt;&lt; 1セット分の構成明細 &gt;&gt;</div>
+        <div class="grid-container">
+            <!-- data-frozen-cols：▶・選定チェック・製造メーカー名・品名・型式の5列を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table class="data-grid" id="meisaiGrid" data-frozen-cols="5" data-no-fill>
+                <thead>
+                <tr>
+                    <th class="col-select" style="width:46px;"></th>
+                    <!-- 【不具合修正 通番1132】チェック列もソート対象にする（data-sort-type="checkbox"） -->
+                    <th class="col-check sortable" style="width:32px;" data-sort-key="checked" data-sort-type="checkbox"><span class="sort-indicator"></span></th>
+                    <th style="width:160px;" class="sortable" data-sort-key="seizomakerNk">製造メーカー名<span class="sort-indicator"></span></th>
+                    <th style="width:220px;" class="sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th>
+                    <th style="width:220px;" class="sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th>
+                    <th style="width:55px;" class="sortable" data-sort-key="suryoNm" data-sort-type="number">数量<span class="sort-indicator"></span></th>
+                    <th style="width:200px;" class="sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row, stat : *{kikimeisaiRows}"
+                    th:id="'meisaiRow_' + ${stat.index}"
+                    th:attr="data-kikikosei-id=${row.kikikoseiId},
+                             data-kikimeisai-id=${row.kikimeisaiId}">
+                    <td class="col-select">
+                        <label class="row-select-label">
+                            <input type="radio" name="meisaiRowSelect" class="row-select-radio" th:checked="${stat.index == 0}"/>
+                            <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                        </label>
+                    </td>
+                    <td class="col-check">
+                        <input type="checkbox"
+                               th:field="*{kikimeisaiRows[__${stat.index}__].checked}"
+                               th:disabled="${form.readOnly}"
+                               class="meisai-check"
+                               onchange="onMeisaiCheck(this)"/>
+                    </td>
+                    <td th:text="${row.seizomakerNk}"></td>
+                    <td th:text="${row.kikihinmeiNk}"></td>
+                    <td th:text="${row.kikikatashiki}"></td>
+                    <td style="text-align:right;" th:text="${row.suryoNm}"></td>
+                    <td th:text="${row.biko}"></td>
+                    <!-- 編集不可（disabled）のチェックボックスは送信されないため、チェック状態をhiddenで送る -->
+                    <input type="hidden" th:if="${form.readOnly}" th:name="|kikimeisaiRows[${stat.index}].checked|" th:value="${row.checked}"/>
+                </tr>
+                <tr th:if="${#lists.isEmpty(form.kikimeisaiRows)}">
+                    <td colspan="7" style="text-align:center;color:#999;padding:8px;">データがありません</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    </div>
+
+    <!-- ===== 機器個体毎の明細 ===== -->
+    <div class="grid-section">
+        <div class="grid-section-title">&lt;&lt; 機器個体毎の明細 &gt;&gt;</div>
+        <div class="grid-container grid-kotai">
+            <!-- data-frozen-cols：▶・選定チェック・ブランド・品名・型式の5列を横スクロール時に固定する／data-no-fill：列幅を画面幅に合わせて広げない -->
+            <table class="data-grid" id="kotaiGrid" data-frozen-cols="5" data-no-fill>
+                <thead>
+                <tr>
+                    <th class="col-select" style="width:46px;"></th>
+                    <!-- 【不具合修正 通番1132】チェック列もソート対象にする（data-sort-type="checkbox"） -->
+                    <th class="col-check sortable" style="width:32px;" data-sort-key="checked" data-sort-type="checkbox"><span class="sort-indicator"></span></th>
+                    <th style="width:110px;" class="sortable" data-sort-key="brandsyosaiNk">ブランド<span class="sort-indicator"></span></th>
+                    <th style="width:220px;" class="sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th>
+                    <th style="width:220px;" class="sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th>
+                    <th style="width:140px;" class="sortable" data-sort-key="torihikisakiNk">取引先名<span class="sort-indicator"></span></th>
+                    <th style="width:110px;" class="sortable" data-sort-key="serialNo">シリアルNO<span class="sort-indicator"></span></th>
+                    <th style="width:90px;" class="sortable" data-sort-key="itijinonyuDt" data-sort-type="date">一次納入日<span class="sort-indicator"></span></th>
+                    <th style="width:90px;" class="sortable" data-sort-key="keiyakukigenDt" data-sort-type="date">契約期限<span class="sort-indicator"></span></th>
+                    <th style="width:90px;" class="sortable" data-sort-key="enchokeiyakukigenDt" data-sort-type="date">延長契約期限<span class="sort-indicator"></span></th>
+                    <th style="width:130px;" class="sortable" data-sort-key="setchibasyo">設置場所<span class="sort-indicator"></span></th>
+                    <th style="width:120px;" class="sortable" data-sort-key="kotaiNk">個体名<span class="sort-indicator"></span></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row, stat : *{kotaimeisaiRows}"
+                    th:id="'kotaiRow_' + ${stat.index}"
+                    th:attr="data-kikikosei-id=${row.kikikoseiId},
+                             data-kikimeisai-id=${row.kikimeisaiId},
+                             data-kotaikanri-id=${row.kotaikanriId}">
+                    <td class="col-select">
+                        <label class="row-select-label">
+                            <input type="radio" name="kotaiRowSelect" class="row-select-radio" th:checked="${stat.index == 0}"/>
+                            <span class="row-marker"><span class="row-no" th:text="${stat.count}"></span></span>
+                        </label>
+                    </td>
+                    <td class="col-check">
+                        <input type="checkbox"
+                               th:field="*{kotaimeisaiRows[__${stat.index}__].checked}"
+                               th:disabled="${form.readOnly}"
+                               class="kotai-check"
+                               onchange="onKotaiCheck(this)"/>
+                    </td>
+                    <td th:text="${row.brandsyosaiNk}"></td>
+                    <td th:text="${row.kikihinmeiNk}"></td>
+                    <td th:text="${row.kikikatashiki}"></td>
+                    <td th:text="${row.torihikisakiNk}"></td>
+                    <td th:text="${row.serialNo}"></td>
+                    <td th:text="${row.itijinonyuDt}"></td>
+                    <td th:text="${row.keiyakukigenDt}"></td>
+                    <td th:text="${row.enchokeiyakukigenDt}"></td>
+                    <td th:text="${row.setchibasyo}"></td>
+                    <td th:text="${row.kotaiNk}"></td>
+                    <!-- 編集不可（disabled）のチェックボックスは送信されないため、チェック状態をhiddenで送る -->
+                    <input type="hidden" th:if="${form.readOnly}" th:name="|kotaimeisaiRows[${stat.index}].checked|" th:value="${row.checked}"/>
+                </tr>
+                <tr th:if="${#lists.isEmpty(form.kotaimeisaiRows)}">
+                    <td colspan="12" style="text-align:center;color:#999;padding:8px;">データがありません</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ボタン行（VB版ボタン配置準拠：見積作成検索画面へ = 左下, 次へ = 右下） -->
+    <div class="toolbar">
+        <!-- 画面1の入力内容を預けて遷移する（MCM1001U の「戻る」で入力内容を保ったまま戻るため） -->
+        <!-- 【不具合修正 通番1144】参照専用権限時は非活性にする（遷移先MCM1001Uと同じ権限仕様） -->
+        <button type="submit" class="btn" th:formaction="@{/mcm1002u/search}" formnovalidate
+                th:disabled="${!canUpdate}">見積作成検索画面へ</button>
+        <span class="spacer"></span>
+        <button type="submit"
+                class="btn"
+                th:disabled="${form.plantId == null}">
+            次へ
+        </button>
+    </div>
+
+</form>
+
+<script>
+// =========================================================================
+// 行選択／セル選択ロジック（MCM1003U準拠）
+//   ・左端▶マーカー列（col-select）クリック → 行全体をグレー選択(row-selected)
+//   ・データセルクリック                     → そのセルのみグレー選択(cell-active)
+// 機器構成パターングリッドについては、▶マーカー列での行選択に連動して、
+// 「1セット分の構成明細」「機器個体毎の明細」を選択された機器構成パターンの行のみ表示する。
+// =========================================================================
+
+// 指定された機器構成IDに対応する「1セット分の構成明細」「機器個体毎の明細」の行のみ表示する
+function filterByKosei(kikikoseiId, preserveSort) {
+    // 【不具合修正 通番1132】親の機器構成パターンを切り替えた時は子グリッドのソートをリセットする
+    if (!preserveSort) {
+        childGrids.forEach(function(g) { if (g && g.resetSort) g.resetSort(); });
+    }
+    document.querySelectorAll('#meisaiGrid tbody tr').forEach(function(mtr) {
+        if (mtr.hasAttribute('data-kikikosei-id')) {
+            mtr.style.display = (mtr.getAttribute('data-kikikosei-id') === kikikoseiId) ? '' : 'none';
+        }
+    });
+    document.querySelectorAll('#kotaiGrid tbody tr').forEach(function(ktr) {
+        if (ktr.hasAttribute('data-kikikosei-id')) {
+            ktr.style.display = (ktr.getAttribute('data-kikikosei-id') === kikikoseiId) ? '' : 'none';
+        }
+    });
+    renumberGrid('meisaiGrid');
+    renumberGrid('kotaiGrid');
+    markFirstVisibleRow('meisaiGrid');
+    markFirstVisibleRow('kotaiGrid');
+    // 機器構成パターンの行が変わったら、他の2グリッドは初期表示と同じ位置（表示中の先頭行の▶の右隣のセル）を選択し直す
+    childGrids.forEach(function(g) { if (g && g.selectInitialCell) g.selectInitialCell(); });
+}
+var childGrids = []; // 1セット分の構成明細・機器個体毎の明細（setupRowCellSelection の戻り値）
+
+// 【VB版準拠】絞り込み後の子グリッドは、表示中の先頭行に▶（現在行）を付ける
+//   （VB版はリレーションの BindingSource で子グリッドの CurrentRow が先頭行になる）。
+//   ▶はラジオの checked で表示する。従来はサーバー描画で checked にした行（全体の先頭行）のままで、
+//   その行が非表示になると▶が見えなくなっていた。表示中の行に▶が無い時だけ先頭行のラジオを checked にする
+//   （行選択のグレー（row-selected）は付けない。ラジオに value は無く、送信値は変わらない）。
+function markFirstVisibleRow(gridId) {
+    var table = document.getElementById(gridId);
+    if (!table || !table.tBodies[0]) return;
+    var shown = Array.prototype.filter.call(table.tBodies[0].rows, function(tr) {
+        return tr.hasAttribute('data-kikikosei-id') && tr.style.display !== 'none' && tr.querySelector('.row-select-radio');
+    });
+    if (!shown.length || shown.some(function(tr) { return tr.querySelector('.row-select-radio').checked; })) return;
+    shown[0].querySelector('.row-select-radio').checked = true;
+}
+
+// [MCM1003U準拠] 左端マーカー列の行番号を、実際に表示されている行だけを対象に1から振り直す
+function renumberGrid(gridId) {
+    var table = document.getElementById(gridId);
+    if (!table || !table.tBodies[0]) return;
+    var no = 0;
+    table.tBodies[0].querySelectorAll('tr').forEach(function(tr) {
+        var noSpan = tr.querySelector('.row-no');
+        if (!noSpan) return; // データ0件時の表示行等は対象外
+        if (tr.style.display === 'none') return;
+        no++;
+        noSpan.textContent = String(no);
+    });
+}
+
+// 行選択／セル選択の共通セットアップ
+//   gridId    : テーブルのid
+//   isKoseiGrid : 機器構成パターングリッドの場合true（行選択時に絞り込みを実行する）
+//   【共通仕様5章・9.1章対応】選択・キー操作・列幅・行高・列固定・並び替えは mcm1002u-grid.js（Mcm1002uGrid）で行う。
+//     ・▶マーカー列クリック → 行選択（選択行の色）／データセルクリック → セル選択（選択セルの色＋枠線）。行選択とセル選択は排他
+//     ・▶マーカーは選択行に追従させる（▶マーカー列クリック／データセルクリック／キー移動のいずれでも移動する）
+//     ・機器構成パターンの現在行が変わったら（クリック・キー移動とも）、従来どおり filterByKosei で子グリッドを絞り込む
+//     ・チェックボックスの ON/OFF はクリック・Space キーで行い、連動処理（onKoseiCheck 等）は従来どおり change で動く
+//     ・並び替えは行をDOM上で入れ替えるだけで、name のインデックス・hidden・data 属性は変更しない（送信値は元の行のまま）
+function setupRowCellSelection(gridId, isKoseiGrid) {
+    return Mcm1002uGrid.setup(gridId, {
+        editable: true,
+        onRowChange: isKoseiGrid ? function(tr) { filterByKosei(tr.getAttribute('data-kikikosei-id')); } : null
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var gridKosei = setupRowCellSelection('koseiGrid', true);
+    var gridMeisai = setupRowCellSelection('meisaiGrid', false);
+    var gridKotai = setupRowCellSelection('kotaiGrid', false);
+    childGrids = [gridMeisai, gridKotai];
+
+    // 【共通仕様9.1章】「次へ」送信の直前に並び替え状態を保存する（MCM1002U2 で預かり、「前へ」「戻る」で
+    //   この画面に戻った時に同じ列・同じ方向で並べ直す。エラーでこの画面に再表示された場合も同様）
+    var mainForm = document.getElementById('mainForm');
+    if (mainForm) {
+        mainForm.addEventListener('submit', function(e) {
+            if (!e.defaultPrevented) { Mcm1002uGrid.saveSort('u1'); }
+        });
+    }
+    Mcm1002uGrid.restoreSort('u1');
+
+    // 初期表示：機器構成パターンの先頭行（デフォルト選択済み）に合わせて行選択表示と絞り込みを行う
+    var koseiTable = document.getElementById('koseiGrid');
+    var checkedRadio = koseiTable && koseiTable.querySelector('.row-select-radio:checked');
+    if (checkedRadio) {
+        var tr = checkedRadio.closest('tr');
+        if (tr) {
+            filterByKosei(tr.getAttribute('data-kikikosei-id'), true);
+        }
+    }
+    // 初期選択は、各グリッドの先頭行（絞り込み後は表示中の先頭行）の「▶の右隣のセル」をセル選択状態にする
+    [gridKosei, gridMeisai, gridKotai].forEach(function(g) { if (g && g.selectInitialCell) g.selectInitialCell(); });
+});
+
+// =========================================================================
+// チェックボックス連動ロジック
+// 【変換元】Mcm1002u1Screen.vb
+//   MCM_MA_KIKIKOSEIDataGridView_CellContentClick   ：機器構成 → 機器明細/個体明細 全行を同値に一括変更
+//   MCM_MA_KIKIMEISAIDataGridView_CellContentClick  ：機器明細 → 個体明細を連動、機器構成は集約(meisaiCheck)
+//   MCM_MA_KIKIKOTAIMEISAIDataGridView_CellContentClick：個体明細 → 機器明細へ集約、機器構成も連動
+// =========================================================================
+
+// 機器構成のチェック変更 → 同じ機器構成IDを持つ機器明細・個体明細を全て同値に変更（無条件一括）
+function onKoseiCheck(chk) {
+    var tr = chk.closest('tr');
+    var kikikoseiId = tr.getAttribute('data-kikikosei-id');
+    var checked = chk.checked;
+
+    document.querySelectorAll('#meisaiGrid tbody tr').forEach(function(mtr) {
+        if (mtr.getAttribute('data-kikikosei-id') === kikikoseiId) {
+            var mc = mtr.querySelector('.meisai-check');
+            if (mc && !mc.disabled) {
+                mc.checked = checked;
+            }
+        }
+    });
+    document.querySelectorAll('#kotaiGrid tbody tr').forEach(function(ktr) {
+        if (ktr.getAttribute('data-kikikosei-id') === kikikoseiId) {
+            var kc = ktr.querySelector('.kotai-check');
+            if (kc && !kc.disabled) {
+                kc.checked = checked;
+            }
+        }
+    });
+}
+
+// 機器明細のチェック変更
+//  → 同じ(機器構成ID,機器明細ID)を持つ個体明細行を同値に変更
+//  → 機器構成側は「配下の機器明細が1つでもONなら機器構成もON、全てOFFなら機器構成もOFF」に集約
+function onMeisaiCheck(chk) {
+    var tr = chk.closest('tr');
+    var kikikoseiId = tr.getAttribute('data-kikikosei-id');
+    var kikimeisaiId = tr.getAttribute('data-kikimeisai-id');
+    var checked = chk.checked;
+
+    document.querySelectorAll('#kotaiGrid tbody tr').forEach(function(ktr) {
+        if (ktr.getAttribute('data-kikikosei-id') === kikikoseiId
+            && ktr.getAttribute('data-kikimeisai-id') === kikimeisaiId) {
+            var kc = ktr.querySelector('.kotai-check');
+            if (kc && !kc.disabled) {
+                kc.checked = checked;
+            }
+        }
+    });
+
+    aggregateKoseiFromMeisai(kikikoseiId);
+}
+
+// 個体明細のチェック変更
+//  → ONの場合：無条件で対応する機器明細をONにし、機器構成も集約
+//  → OFFの場合：同じ(機器構成ID,機器明細ID)を持つ他の個体明細行が1つでもONなら
+//              機器明細は変更しない。全てOFFなら機器明細もOFFにし、機器構成も集約
+function onKotaiCheck(chk) {
+    var tr = chk.closest('tr');
+    var kikikoseiId = tr.getAttribute('data-kikikosei-id');
+    var kikimeisaiId = tr.getAttribute('data-kikimeisai-id');
+    var checked = chk.checked;
+
+    var meisaiTr = null;
+    document.querySelectorAll('#meisaiGrid tbody tr').forEach(function(mtr) {
+        if (mtr.getAttribute('data-kikikosei-id') === kikikoseiId
+            && mtr.getAttribute('data-kikimeisai-id') === kikimeisaiId) {
+            meisaiTr = mtr;
+        }
+    });
+    if (!meisaiTr) return;
+    var meisaiChk = meisaiTr.querySelector('.meisai-check');
+    if (!meisaiChk || meisaiChk.disabled) return;
+
+    if (checked) {
+        meisaiChk.checked = true;
+    } else {
+        var anyOtherOn = false;
+        document.querySelectorAll('#kotaiGrid tbody tr').forEach(function(ktr) {
+            if (ktr === tr) return;
+            if (ktr.getAttribute('data-kikikosei-id') === kikikoseiId
+                && ktr.getAttribute('data-kikimeisai-id') === kikimeisaiId) {
+                var kc = ktr.querySelector('.kotai-check');
+                if (kc && kc.checked) anyOtherOn = true;
+            }
+        });
+        if (!anyOtherOn) {
+            meisaiChk.checked = false;
+        }
+    }
+
+    aggregateKoseiFromMeisai(kikikoseiId);
+}
+
+// 機器構成の集約：同じ機器構成IDの機器明細が1つでもONなら機器構成をON、全てOFFなら機器構成をOFF
+function aggregateKoseiFromMeisai(kikikoseiId) {
+    var anyOn = false;
+    document.querySelectorAll('#meisaiGrid tbody tr').forEach(function(mtr) {
+        if (mtr.getAttribute('data-kikikosei-id') === kikikoseiId) {
+            var mc = mtr.querySelector('.meisai-check');
+            if (mc && mc.checked) anyOn = true;
+        }
+    });
+    document.querySelectorAll('#koseiGrid tbody tr').forEach(function(ktr) {
+        if (ktr.getAttribute('data-kikikosei-id') === kikikoseiId) {
+            var kc = ktr.querySelector('.kosei-check');
+            if (kc && !kc.disabled) {
+                kc.checked = anyOn;
+            }
+        }
+    });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<!--
+    【変換元】Mcm1005uScreen.vb / Mcm1005uScreen.Designer.vb
+              Mcm1005uTabControl.vb / Mcm1005uTabControl.Designer.vb
+    画面ID: MCM1005U
+    画面名: 取引先契約内容
+
+    【VB.NETコントロール → HTML要素 対応】
+      TORIHIKISAKI_NKTextBox / NONYUSAKI_NKTextBox → .torihikisaki-row（表示専用）
+      JOTAICPTextBox / SHONINJOTAICPTextBox         → .status-row（表示専用）
+      KEIYAKU_NOTextBox                              → input#keiyakuNo
+      PACK_FLGCheckBox / PACKKEIYAKUNAIYOCPTextBox  → #packFlg / #packkeiyakunaiyo
+      SHOKAI_KEIYAKU_DTCPTextBox                     → #shokaiKeiyakuDt
+      KEIYAKU_DTTextBox                              → #keiyakuDt
+      JIDOKOSIN_FLGCheckBox                          → #jidokosinFlg
+      KAIYAKU_DTTextBox                              → #kaiyakuDt
+      KEIYAKUMANRYO_DTTextBox                        → #keiyakumanryoDt
+      ENTYOKEIYAKUMANRYO_DTTextBox                   → #entyokeiyakumanryoDt
+      BIKOTextBox                                    → #biko
+      KOSINNAIYOTextBox                              → #kosinnaiyo
+      KikanTabControl (CPTabControl)                 → .kikan-tabs / .kikan-panel
+      MCM_TK_KIKIJOHODataGridView                   → #kikijohoTable（読み取り専用）
+      MCM_TK_TENKENDataGridView                      → #tenkenTable
+      MCM_TK_SIHARAIエリア                           → .siharai-area
+      MCM_TK_TENPUDataGridView                       → #tenpuTable
+      UpdateButton                                   → #saveBtn
+      SinseiButton                                   → #sinseiBtn
+      LockReleaseButton                              → （メンテナンスユーザーのみ表示）
+    【レイアウト参照】MCM0017U
+-->
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout/default}" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="_csrf" th:content="${_csrf != null} ? ${_csrf.token} : ''"/>
+    <meta name="_csrf_header" th:content="${_csrf != null} ? ${_csrf.headerName} : ''"/>
+    <title>取引先契約内容（MCM1005U）</title>
+    <link rel="stylesheet" th:href="@{/css/common.css(v=20260929-mcm-grid)}" href="../css/common.css"/>
+    <link rel="stylesheet" th:href="@{/css/mcm1005u.css(v=20261125-kbd-ph)}" href="../css/mcm1005u.css"/>
+
+    <style>
+        /* タイトル・外周はmcm1005u.cssで関連詳細画面に統一。 */
+        .btn-close {
+            display: inline-block; padding: 2px 12px; font-size: 12px; color: #000;
+            text-decoration: none; background-color: #fff; border: 1px solid #adadad;
+            border-radius: 2px; cursor: pointer; line-height: 1.6;
+        }
+        .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+        .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+        .content { padding: 4px 6px; }
+
+        .btn { display: inline-block; padding: 3px 14px; font-size: 12px; cursor: pointer;
+               border: 1px solid #adadad; border-radius: 2px; background: #e1e1e1; }
+        .btn:hover { background: #e5f1fb; border-color: #0078d7; }
+        .btn:active { background-color: #cce4f7; border-color: #005499; }
+        .btn-primary { background: #453f78; color: #fff; border-color: #453f78; }
+        .btn-primary:hover { background: #5a5290; border-color: #5a5290; }
+        .btn-henko { background: #1976d2; color: #fff; border-color: #1565c0; }
+        .btn-henko:hover { background: #1565c0; }
+        .msg-panel { margin: 4px 8px; padding: 5px 12px; border-radius: 3px; font-size: 12px; }
+        .msg-success { background: #e8f5e9; border: 1px solid #43a047; color: #1b5e20; }
+        .msg-error   { background: #fdecea; border: 1px solid #f44336; color: #c62828; }
+        .btn-danger { background: #e1e1e1; color: #c00; border-color: #c00; }
+        .message.success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; padding: 4px 10px; margin: 4px 0; border-radius: 3px; font-size: 12px; }
+        .message.error   { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; padding: 4px 10px; margin: 4px 0; border-radius: 3px; font-size: 12px; }
+    </style>
+
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/>
+    <script defer th:src="@{/js/mcm-notifications.js(v=20260910)}"></script>
+</head>
+<body>
+<!-- [共通化 A8] mcm1005u-screen：共通仕様5.9の色定義（CSS変数）を適用する画面クラス。
+     共通レイアウト（layout/default）を使うため body には付けず、画面の中身を包む main にだけ付ける（余白の二重適用を防ぐ）。
+     既存の mcm1005u（common.css で変数定義済み・mcm1005u.css の外周指定）はそのまま残す。 -->
+<main layout:fragment="content" class="mcm1005u mcm1005u-screen">
+
+    <!-- ========== ヘッダー ========== -->
+    <!-- 【変換元】Title = "取引先契約内容" -->
+    <div class="header">
+        <div class="header-left">
+            <a class="btn-close btn-back" th:if="${showBackButton}"
+               th:href="@{/mcm1005u/close(tkKeiyakuId=${keiyaku.tkKeiyakuId},back=true,tabId=${tabId})}">戻る</a>
+        </div>
+        <div class="header-center"><h1>取引先契約内容（MCM1005U）</h1></div>
+        <div class="header-right">
+            <!-- [共通化 A3] 機密区分表示（赤文字）・ログインユーザー表示（MCM0001U準拠）。値は BaseController.setCommonAttributes が設定 -->
+            <span class="confidential-mark">Confidential(秘)</span>
+            <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+            <a class="btn-close" th:href="@{/mcm1005u/close(tkKeiyakuId=${keiyaku.tkKeiyakuId},tabId=${tabId})}" href="/menu">閉じる</a>
+        </div>
+    </div>
+
+    <!-- ========== メッセージ ========== -->
+    <th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${errors != null ? errors : errorMsg}, noticeInfo=${infoMessage})}"></th:block>
+    
+
+    <div class="content">
+
+        <!-- メッセージ表示（機器更新完了等） -->
+        
+        
+
+        <!-- ========== 契約ヘッダーエリア ========== -->
+        <!-- 【変換元】MCM_TK_KEIYAKU バインドコントロール群 -->
+        <form id="mainForm" th:action="@{/mcm1005u/save}" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="draftToken" th:value="${draftToken}"/>
+            <input type="hidden" name="tabId" th:value="${tabId}"/>
+            <input type="hidden" name="operation" id="operation" value="save"/>
+            <input type="hidden" name="attachmentPeriodId" id="attachmentPeriodId"/>
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" name="tkKeiyakuId" th:value="${keiyaku?.tkKeiyakuId}"/>
+            <input type="hidden" name="keiyakuVersion" th:value="${keiyaku?.lastupdateDt}"/>
+            <input type="hidden" name="torihikisakiNk" th:value="${torihikisakiNk}"/>
+            <input type="hidden" name="nonyusakiNk" th:value="${nonyusakiNk}"/>
+            <input type="hidden" name="selectedKikanIndex" id="selectedKikanIndex" th:value="${selectedKikanIndex}"/>
+
+            <div class="keiyaku-header"><div class="contract-left"><div class="contract-field "><span class="field-label">取引先</span><span class="readonly-field" th:text="${torihikisakiNk}"></span></div><div class="contract-field "><span class="field-label">納入先</span><span class="readonly-field" th:text="${nonyusakiNk}"></span></div><div class="contract-triplet"><div class="contract-field "><span class="field-label">状態</span><span class="readonly-field" th:text="${jotaiLabel}"></span></div><div class="contract-field "><span class="field-label">承認状態</span><span class="readonly-field" th:text="${approvalLabel}"></span></div><div class="contract-field "><span class="field-label">契約NO</span><input type="text" name="keiyakuNo" id="keiyakuNo" data-label="契約番号"
+                           th:value="${keiyaku?.keiyakuNo}" maxlength="50" th:readonly="${!canEditDetails}"/></div></div><div class="contract-triplet"><div class="contract-field "><span class="field-label">初回契約日</span><input type="text" name="shokaiKeiyakuDt" id="shokaiKeiyakuDt"
+                           th:value="${keiyaku?.shokaiKeiyakuDt != null} ? ${#temporals.format(keiyaku.shokaiKeiyakuDt,'yyyy/MM/dd')} : ''"
+                           maxlength="10" th:readonly="${!canEditDetails}"/></div><div class="contract-field "><span class="field-label">契約日</span><input type="text" name="keiyakuDt" id="keiyakuDt"
+                           th:value="${keiyaku?.keiyakuDt != null} ? ${#temporals.format(keiyaku.keiyakuDt,'yyyy/MM/dd')} : ''"
+                           maxlength="10" th:readonly="${!canEditDetails}"/></div><div class="contract-field "><span class="field-label">次回更新日</span><span class="readonly-field" th:text="${keiyaku?.jikaikosinDt != null} ? ${#temporals.format(keiyaku.jikaikosinDt,'yyyy/MM/dd')} : ''"></span></div></div><div class="contract-triplet"><div class="contract-field "><span class="field-label">解約日</span><input type="text" name="kaiyakuDt" id="kaiyakuDt"
+                           th:value="${keiyaku?.kaiyakuDt != null} ? ${#temporals.format(keiyaku.kaiyakuDt,'yyyy/MM/dd')} : ''"
+                           maxlength="10" th:readonly="${!canEditDetails}"/></div><div class="contract-field "><span class="field-label">契約満了日</span><input type="text" name="keiyakumanryoDt" id="keiyakumanryoDt"
+                           th:value="${keiyaku?.keiyakumanryoDt != null} ? ${#temporals.format(keiyaku.keiyakumanryoDt,'yyyy/MM/dd')} : ''"
+                           maxlength="10" th:readonly="${!canEditDetails}"/></div><div class="contract-field "><span class="field-label">延長契約満了日</span><input type="text" name="entyokeiyakumanryoDt" id="entyokeiyakumanryoDt"
+                           th:value="${keiyaku?.entyokeiyakumanryoDt != null} ? ${#temporals.format(keiyaku.entyokeiyakumanryoDt,'yyyy/MM/dd')} : ''"
+                           maxlength="10" th:readonly="${!canEditDetails}"/></div></div></div><div class="contract-right"><div class="contract-topline"><div class="contract-field "><span class="field-label">依頼事業所</span><span class="readonly-field" th:text="${keiyaku?.iraijigyosyoNk}"></span></div><div class="contract-field audit-line"><span class="field-label">登録日時</span><span class="readonly-field" th:text="${audit['contract'].createdDt}"></span><span class="readonly-field" th:text="${audit['contract'].createdBy}"></span></div></div><div class="contract-topline"><div class="contract-field "><span class="field-label">依頼担当者</span><span class="readonly-field" th:text="${keiyaku?.iraitantosya}"></span></div><div class="contract-field audit-line"><span class="field-label">更新日時</span><span class="readonly-field" th:text="${audit['contract'].lastupdateDt}"></span><span class="readonly-field" th:text="${audit['contract'].lastupdateBy}"></span></div></div><div class="contract-note-line"><label><input type="checkbox" name="packFlg" id="packFlg" value="1"
+                               th:checked="${keiyaku?.packFlg != null and keiyaku.packFlg == 1}"
+                               th:disabled="${!canEditDetails}"/>パック契約</label><div class="contract-field "><span class="field-label">契約内容</span><input type="text" name="packkeiyakunaiyo" id="packkeiyakunaiyo" data-label="契約内容"
+                           th:value="${keiyaku?.packkeiyakunaiyo}" maxlength="400" th:readonly="${!canEditDetails}"/></div></div><div class="contract-note-line"><label><input type="checkbox" name="jidokosinFlg" id="jidokosinFlg" value="1"
+                               th:checked="${keiyaku?.jidokosinFlg != null and keiyaku.jidokosinFlg == 1}"
+                               th:disabled="${!canEditDetails}"/>自動更新</label><div class="contract-field "><span class="field-label">備考</span><textarea name="biko" rows="2" maxlength="4000" data-label="備考"
+                              th:text="${keiyaku?.biko}" th:readonly="${!canUpdate}"></textarea></div></div><div class="contract-note-line"><span></span><div class="contract-field "><span class="field-label">更新内容</span><textarea name="kosinnaiyo" rows="2" maxlength="4000" data-label="更新内容"
+                              th:text="${keiyaku?.kosinnaiyo}" th:readonly="${!canUpdate}"></textarea></div></div></div></div><!-- /keiyaku-header -->
+
+            <!-- ========== 期間タブ ========== -->
+            <!-- 【変換元】KikanTabControl (CPTabControl) — 各期間が1タブ -->
+            <div class="kikan-tabs" id="kikanTabs" role="tablist">
+                <span th:each="kikan, stat : ${kikanList}"
+                      th:class="${stat.index == selectedKikanIndex} ? 'kikan-tab active' : 'kikan-tab'"
+                      th:text="${periodData[stat.index].tabLabel}"
+                      th:data-index="${stat.index}"
+                      th:data-kikan-id="${kikan.tkKikanId}"
+                      role="tab"
+                      th:tabindex="${stat.index == selectedKikanIndex ? 0 : -1}"
+                      th:aria-selected="${stat.index == selectedKikanIndex}"
+                      onclick="selectKikanTab(this)"></span>
+                <span th:if="${kikanList.isEmpty()}" class="kikan-tab active"
+                      data-index="0" data-kikan-id="" role="tab" tabindex="0" aria-selected="true"
+                      style="color:#999;">（期間なし）</span>
+            </div>
+
+            <!-- 期間タブコンテンツ -->
+            <div class="kikan-panel" id="kikanPanel">
+
+                <!-- 期間情報（開始日〜終了日・価格サマリ） -->
+                <!-- 【変換元】KAISI_DTTextBox / SYURYO_DTTextBox / HYOJUNGOKEI_KIN 等 -->
+                <div class="period-pane" th:each="selectedKikan, periodStat : ${kikanList}"
+                     th:data-index="${periodStat.index}" th:data-kikan-id="${selectedKikan.tkKikanId}"
+                     th:hidden="${periodStat.index != selectedKikanIndex}"
+                     th:attr="data-costs-editable=${periodData[periodStat.index].canEditCosts}"
+                     th:with="tenkenList=${periodData[periodStat.index].tenken},siharai=${periodData[periodStat.index].siharai},tenpuList=${periodData[periodStat.index].tenpu},kikiList=${periodData[periodStat.index].kiki},costsEditable=${periodData[periodStat.index].canEditCosts == true},periodEditable=${periodData[periodStat.index].canEditPeriod == true}">
+                    <input type="hidden" th:name="'kikanVersion_' + ${selectedKikan.tkKikanId}" th:value="${selectedKikan.lastupdateDt}"/>
+
+<div class="period-summary">                    <div class="kikan-info-row period-fields">
+                        <span class="field-label">期間</span>
+
+                        <!-- hidden: 期間IDを period インデックスとして配列で送信 -->
+                        <input type="hidden" name="kikanIds" th:value="${selectedKikan.tkKikanId}"/>
+
+                        <input type="text" name="kaisiDts"
+                               th:value="${selectedKikan.kaisiDt != null} ? ${#temporals.format(selectedKikan.kaisiDt,'yyyy/MM/dd')} : ''"
+                               style="width:80px;" placeholder="yyyy/MM/dd" maxlength="10" readonly/>
+                        <span style="padding:0 4px;">〜</span>
+                        <input type="text" name="syuryoDts"
+                               th:value="${selectedKikan.syuryoDt != null} ? ${#temporals.format(selectedKikan.syuryoDt,'yyyy/MM/dd')} : ''"
+                               style="width:80px;" placeholder="yyyy/MM/dd" maxlength="10" readonly/>
+
+                        <div class="period-detail-fields">
+                        <span class="field-label">契約時間帯</span>
+                        <input type="text" name="keiyakujikantai"
+                               th:value="${selectedKikan.keiyakujikantai}"
+                               style="width:50px;" maxlength="2" th:readonly="${!periodEditable}"/>
+
+                        <span class="field-label maintenance-label">保守方法</span>
+                        <input th:if="${!periodEditable}" type="hidden" name="hosyuhohos" th:value="${selectedKikan.hosyuhoho}"/>
+                        <select name="hosyuhohos" th:disabled="${!periodEditable}" style="width:112px;">
+                            <option value="" th:selected="${#strings.isEmpty(selectedKikan.hosyuhoho)}"></option>
+                            <option value="F" th:selected="${selectedKikan.hosyuhoho == 'F'}">ｵﾝｻｲﾄ</option>
+                            <option value="S" th:selected="${selectedKikan.hosyuhoho == 'S'}">ｾﾝﾄﾞﾊﾞｯｸ</option>
+                            <option value="C" th:selected="${selectedKikan.hosyuhoho == 'C'}">ｺﾝﾃｯｸ製品</option>
+                            <option value="H" th:selected="${selectedKikan.hosyuhoho == 'H'}">持ち帰り</option>
+                            <option value="I" th:selected="${selectedKikan.hosyuhoho == 'I'}">ｽﾎﾟｯﾄ</option>
+                            <option value="T" th:selected="${selectedKikan.hosyuhoho == 'T'}">TEL対応</option>
+                            <option th:if="${!#strings.isEmpty(selectedKikan.hosyuhoho) and !#lists.contains({'F','S','C','H','I','T'}, selectedKikan.hosyuhoho)}"
+                                    th:value="${selectedKikan.hosyuhoho}" th:text="${selectedKikan.hosyuhoho}" selected></option>
+                        </select>
+                        <span class="field-label period-contract-label">契約NO</span>
+                        <input type="text" name="kikanKeiyakuNos" class="period-contract-no" maxlength="50" data-label="契約番号"
+                               th:value="${selectedKikan.keiyakuNo}" th:readonly="${!periodEditable}" aria-label="期間の契約NO"/>
+                        </div>
+                        <!-- 価格サマリ（ReadOnly） -->
+                        
+                    </div>
+
+<div class="period-notes">
+                    <div class="kikan-info-row">
+                        <span class="field-label">備考</span>
+                        <textarea name="kikanBikos" rows="2" style="width:500px;" maxlength="4000" data-label="備考"
+                                  th:text="${selectedKikan.biko}" th:readonly="${!periodEditable}"></textarea>
+                    </div>
+
+</div><div class="kikan-price-box">
+                            <div class="price-row">
+                                <span class="standard-price-heading">≪標準価格≫</span><span class="standard-price-total">合計</span>
+                                <input type="text" style="width:100px; text-align:right;"
+                                       name="hyojungokeiKins" th:readonly="${!lockReleased}" data-label="標準価格合計"
+                                       data-money th:value="${selectedKikan.hyojungokeiKin != null ? selectedKikan.hyojungokeiKin.stripTrailingZeros().toPlainString() : ''}"/>
+                            </div>
+                            <div class="price-row">
+                                <span>小計</span>
+                                <input type="text" style="width:100px; text-align:right;"
+                                       name="sikirisyokeiKins" th:readonly="${!lockReleased}" data-label="仕切り価格小計"
+                                       data-money th:value="${selectedKikan.sikirisyokeiKin != null ? selectedKikan.sikirisyokeiKin.stripTrailingZeros().toPlainString() : ''}"/>
+                            </div>
+                            <div class="price-row">
+                                <span>出精値引き</span>
+                                <input type="text" style="width:100px; text-align:right;"
+                                       name="syusseinebikiKins" th:readonly="${!lockReleased}" data-label="出精値引き"
+                                       data-money th:value="${selectedKikan.syusseinebikiKin != null ? selectedKikan.syusseinebikiKin.stripTrailingZeros().toPlainString() : ''}"/>
+                            </div>
+                            <div class="price-row">
+                                <span>合計</span>
+                                <input type="text" style="width:100px; text-align:right;"
+                                       name="sikirigokeiKins" th:readonly="${!lockReleased}" data-label="仕切り価格合計"
+                                       data-money th:value="${selectedKikan.sikirigokeiKin != null ? selectedKikan.sikirigokeiKin.stripTrailingZeros().toPlainString() : ''}"/>
+                            </div>
+                        </div>
+                    <!-- 【変換元】Mcm1005uTabControl.vb HenkoButton_Click（変更ボタン押下） -->
+                    <div class="kikan-info-row period-change" style="margin-top:4px;">
+                        <span class="field-label">変更摘要開始日</span>
+                        <input type="text" class="tekiyobiDt" maxlength="10"
+                               style="width:90px;" th:value="${periodData[periodStat.index].canEditPeriod ? periodData[periodStat.index].changeStart : ''}" th:readonly="${!periodData[periodStat.index].canChangePeriod}" />
+                        <!-- 【変換元】HenkoButton (AuthorityIsThrough=False) -->
+                        <button type="button" class="btn" style="margin-left:8px;"
+                                th:if="${selectedKikan?.tkKikanId != null}"
+                                th:disabled="${!periodData[periodStat.index].canChangePeriod}"
+                                onclick="launchMcm1006u()">変更</button>
+                    </div>
+
+<div class="period-audit" th:with="pAudit=${periodAudit[selectedKikan.tkKikanId.toString()]}">
+<span>登録日時</span><span class="readonly-field" th:text="${pAudit.createdDt}"></span><span class="readonly-field" th:text="${pAudit.createdBy}"></span>
+<span>更新日時</span><span class="readonly-field" th:text="${pAudit.lastupdateDt}"></span><span class="readonly-field" th:text="${pAudit.lastupdateBy}"></span>
+</div></div>                    <!-- ===== 機器情報グリッド（読み取り専用）===== -->
+                    <!-- 【変換元】MCM_TK_KIKIJOHODataGridView — ReadOnly=True -->
+                    <div class="kikijoho-scroll">
+                        <!-- [共通化 B4/B6/B7] 列見出しクリックの並び替え（▶列以外）、列固定は▶〜型式（VB版の固定列）、画面幅に合わせた列の拡張なし -->
+                        <table class="kikijoho-grid kikijoho-table" data-frozen-cols="5" data-no-fill>
+                            <thead>
+                                <tr><th class="row-pointer" data-initial-width="44" aria-label="行番号・行選択"></th>
+                                    <th data-initial-width="140" class="col-kn-nk sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="95" class="col-maker sortable" data-sort-key="seizomakerNk">製造メーカー<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="120" class="col-hinmei sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="120" class="col-katashiki sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="54" class="col-suryo sortable" data-sort-key="suryoNm" data-sort-type="number">数量<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="80" class="col-hyojun sortable" data-sort-key="hyojunKin" data-sort-type="number">標準価格<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="90" class="col-hyojunkei sortable" data-sort-key="hyojunKei" data-sort-type="number">標準価格計<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="80" class="col-sikiri sortable" data-sort-key="sikiriKin" data-sort-type="number">仕切価格<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="90" class="col-sikirikei sortable" data-sort-key="sikiriKei" data-sort-type="number">仕切価格計<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="85" class="col-tehai sortable" data-sort-key="tehaiseiban">手配製番<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="160" class="col-hosyu-jikan sortable" data-sort-key="torihosyujikan">保守契約時間<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="80" class="col-tenkenumu sortable" data-sort-key="tenkenumu">点検有無<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="80" class="col-hosyuhoho sortable" data-sort-key="hosyuhoho">保守方法<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="96" class="col-servicekeitai sortable" data-sort-key="servicekeitai">サービス形態<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="85" class="col-support-old sortable" data-sort-key="supportId">サポートID<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="105" class="col-support sortable" data-sort-key="mabSupportId">現サポートID<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="240" class="col-biko sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="kiki, rowStat : ${kikiList}"><td class="row-pointer" tabindex="0" role="button" th:aria-label="${rowStat.count} + '行目を選択'" aria-pressed="false"><span class="row-head-content"><span class="row-marker" aria-hidden="true">▶</span><span class="row-number" th:text="${rowStat.count}"></span></span></td>
+                                    <td th:text="${kiki.KIKIKOSEI_NK}"></td><td th:text="${kiki.SEIZOMAKER_NK}"></td>
+                                    <td th:text="${kiki.KIKIHINMEI_NK}"></td><td th:text="${kiki.KIKIKATASHIKI}"></td>
+                                    <td class="col-suryo" th:text="${kiki.SURYO_NM}"></td><td class="money-cell" th:text="${kiki.HYOJUN_KIN != null ? '¥' + #numbers.formatDecimal(kiki.HYOJUN_KIN, 1, 'COMMA', 0, 'POINT') : ''}"></td>
+                                    <td class="money-cell" th:text="${kiki.HYOJUN_KIN != null and kiki.SURYO_NM != null ? '¥' + #numbers.formatDecimal(kiki.HYOJUN_KIN * kiki.SURYO_NM, 1, 'COMMA', 0, 'POINT') : ''}"></td>
+                                    <td class="money-cell" th:text="${kiki.SIKIRI_KIN != null ? '¥' + #numbers.formatDecimal(kiki.SIKIRI_KIN, 1, 'COMMA', 0, 'POINT') : ''}"></td>
+                                    <td class="money-cell" th:text="${kiki.SIKIRI_KIN != null and kiki.SURYO_NM != null ? '¥' + #numbers.formatDecimal(kiki.SIKIRI_KIN * kiki.SURYO_NM, 1, 'COMMA', 0, 'POINT') : ''}"></td>
+                                <td th:text="${kiki.TEHAISEIBAN}"></td><td th:text="${kiki.TORIHOSYUJIKAN_LABEL}" th:title="${kiki.TORIHOSYUJIKAN_LABEL}"></td>
+                                <td th:text="${kiki.TENKENUMU_LABEL}"></td><td th:text="${kiki.HOSYUHOHO_LABEL}"></td>
+                                <td th:text="${kiki.SERVICEKEITAI_LABEL}" th:title="${kiki.SERVICEKEITAI_LABEL}"></td><td th:text="${selectedKikan.supportId}"></td>
+                                    <td th:text="${kiki.MAB_SUPPORT_ID}"></td><td></td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(kikiList)}">
+                                    <td colspan="18" style="text-align:center; color:#999;">（機器情報なし）</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+<div class="sub-section-label">≪保守情報≫</div>
+<!-- [共通化 B4/B6/B7] 並び替え（プルダウンは表示名で比較）、列固定は▶〜型式 -->
+<div class="company-scroll"><table class="company-grid" data-frozen-cols="4" data-no-fill><thead><tr><th class="row-pointer" data-initial-width="44" aria-label="行番号・行選択"></th>
+<th data-initial-width="140" class="sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th><th data-initial-width="140" class="sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th><th data-initial-width="140" class="sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th><th data-initial-width="340" class="sortable" data-sort-key="hoshugaisha">保守会社<span class="sort-indicator"></span></th><th data-initial-width="340" class="sortable" data-sort-key="yakanhoshugaisha">夜間保守会社<span class="sort-indicator"></span></th>
+</tr></thead><tbody><tr th:each="tenken, rowStat : ${tenkenList}"><td class="row-pointer" tabindex="0" role="button" th:aria-label="${rowStat.count} + '行目を選択'" aria-pressed="false"><span class="row-head-content"><span class="row-marker" aria-hidden="true">▶</span><span class="row-number" th:text="${rowStat.count}"></span></span></td>
+<td th:text="${tenken.kikikoseiNk}"></td><td th:text="${tenken.kikihinmeiNk}"></td><td th:text="${tenken.kikikatashiki}"></td>
+<td><input th:if="${!costsEditable}" type="hidden" th:name="'hoshugaisha_' + ${tenken.tkTenkenId}" th:value="${tenken.hoshugaishaId}"/>
+<select aria-label="保守会社" th:name="'hoshugaisha_' + ${tenken.tkTenkenId}" th:disabled="${!costsEditable}" th:with="selectedId=${tenken.hoshugaishaId == null ? '' : tenken.hoshugaishaId.stripTrailingZeros().toPlainString()}">
+<option value=""></option><option th:each="company : ${periodData[periodStat.index].companies}" th:value="${company.key}" th:text="${company.value}" th:selected="${company.key == selectedId}"></option>
+<option th:if="${selectedId != '' and !periodData[periodStat.index].companies.containsKey(selectedId)}" th:value="${selectedId}" th:text="${selectedId}" selected></option>
+</select></td><td><input th:if="${!costsEditable}" type="hidden" th:name="'yakanhoshugaisha_' + ${tenken.tkTenkenId}" th:value="${tenken.yakanhoshugaishaId}"/>
+<select aria-label="夜間保守会社" th:name="'yakanhoshugaisha_' + ${tenken.tkTenkenId}" th:disabled="${!costsEditable}" th:with="selectedId=${tenken.yakanhoshugaishaId == null ? '' : tenken.yakanhoshugaishaId.stripTrailingZeros().toPlainString()}">
+<option value=""></option><option th:each="company : ${periodData[periodStat.index].companies}" th:value="${company.key}" th:text="${company.value}" th:selected="${company.key == selectedId}"></option>
+<option th:if="${selectedId != '' and !periodData[periodStat.index].companies.containsKey(selectedId)}" th:value="${selectedId}" th:text="${selectedId}" selected></option>
+</select></td></tr><tr th:if="${#lists.isEmpty(tenkenList)}"><td colspan="6">（保守会社情報なし）</td></tr></tbody></table></div>
+                    <!-- ===== 点検情報グリッド ===== -->
+                    <!-- 【変換元】MCM_TK_TENKENDataGridView -->
+                    <div class="sub-section-label">≪点検情報≫</div>
+                    <div class="tenken-scroll">
+                        <!-- [共通化 B4/B6/B7/B9] 並び替え、列固定は▶〜型式、登録者・更新者は従来の2倍の同幅・備考は2倍。
+                             回数・月の列は▲▼表示時も見出しが隠れない幅にする -->
+                        <table class="tenken-grid" data-grid="tenken" data-frozen-cols="4" data-no-fill>
+                            <thead>
+                                <tr><th class="row-pointer" data-initial-width="44" aria-label="行番号・行選択"></th>
+                                    <th data-initial-width="140" class="col-kn-nk sortable" data-sort-key="kikikoseiNk">機器構成名<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="140" class="col-hinmei sortable" data-sort-key="kikihinmeiNk">品名<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="140" class="col-katashiki sortable" data-sort-key="kikikatashiki">型式<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-kaisu col-required sortable" data-sort-key="tenkenkaisu" data-sort-type="number">回数<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki1" data-sort-type="checkbox">1月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki2" data-sort-type="checkbox">2月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki3" data-sort-type="checkbox">3月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki4" data-sort-type="checkbox">4月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki5" data-sort-type="checkbox">5月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki6" data-sort-type="checkbox">6月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki7" data-sort-type="checkbox">7月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki8" data-sort-type="checkbox">8月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki9" data-sort-type="checkbox">9月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki10" data-sort-type="checkbox">10月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki11" data-sort-type="checkbox">11月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="46" class="col-tsuki sortable" data-sort-key="tsuki12" data-sort-type="checkbox">12月<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="80" class="col-yobi sortable" data-sort-key="tenkenkanoyobi">可能曜日<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="70" class="col-yakan sortable" data-sort-key="yakantaioumu" data-sort-type="checkbox">夜間対応<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="320" class="col-biko sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="110" class="col-dt sortable" data-sort-key="createdDt">登録日時<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="160" class="col-by sortable" data-sort-key="createdBy">登録者<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="110" class="col-dt sortable" data-sort-key="lastupdateDt">更新日時<span class="sort-indicator"></span></th>
+                                    <th data-initial-width="160" class="col-by sortable" data-sort-key="lastupdateBy">更新者<span class="sort-indicator"></span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="tenken, rowStat : ${tenkenList}"><td class="row-pointer" tabindex="0" role="button" th:aria-label="${rowStat.count} + '行目を選択'" aria-pressed="false"><span class="row-head-content"><span class="row-marker" aria-hidden="true">▶</span><span class="row-number" th:text="${rowStat.count}"></span></span></td>
+                                    <td class="col-kn-nk" style="background:var(--color-readonly-bg);">
+                                        <input type="hidden" th:name="'tenkenVersion_' + ${tenken.tkTenkenId}" th:value="${tenken.lastupdateDt}"/>
+                                        <input type="hidden" name="tenkenIds" th:value="${tenken.tkTenkenId}"/>
+                                        <span th:text="${tenken.kikikoseiNk}"></span>
+                                    </td>
+                                    <td class="col-hinmei" style="background:var(--color-readonly-bg);"
+                                        th:text="${tenken.kikihinmeiNk}"></td>
+                                    <td class="col-katashiki" style="background:var(--color-readonly-bg);"
+                                        th:text="${tenken.kikikatashiki}"></td>
+
+                                    <!-- 回数 -->
+                                    <td class="col-kaisu col-required">
+                                        <input type="text" name="tenkenkaisus" maxlength="2"
+                                               th:value="${tenken.tenkenkaisu != null ? tenken.tenkenkaisu.stripTrailingZeros().toPlainString() : ''}"
+                                               min="0" max="12" style="width:35px; text-align:right;" th:readonly="${!costsEditable}"/>
+                                    </td>
+
+                                    <!-- 月チェック(1〜12) -->
+                                    <td class="col-tsuki" th:each="m : ${#numbers.sequence(0,11)}">
+                                        <input type="checkbox"
+                                               th:name="'tenkenTsuki_' + ${tenken.tkTenkenId} + '_' + ${m}"
+                                               th:checked="${tenken.getTsukiAt(m) == '1'}"
+                                               th:disabled="${!costsEditable}"/>
+                                    </td>
+
+                                    <!-- 可能曜日 -->
+                                    <td class="col-yobi">
+                                        <input th:if="${!costsEditable}" type="hidden" name="tenkenkanoyobis" th:value="${tenken.tenkenkanoyobi}"/>
+                                        <select name="tenkenkanoyobis" aria-label="点検の可能曜日" th:disabled="${!costsEditable}">
+                                            <option value="" th:selected="${#strings.isEmpty(tenken.tenkenkanoyobi)}"></option>
+                                            <option value="1" th:selected="${tenken.tenkenkanoyobi == '1'}">月～金</option>
+                                            <option value="2" th:selected="${tenken.tenkenkanoyobi == '2'}">月～土</option>
+                                            <option value="3" th:selected="${tenken.tenkenkanoyobi == '3'}">月～日</option>
+                                            <option value="4" th:selected="${tenken.tenkenkanoyobi == '4'}">土・日</option>
+                                            <option th:if="${!#strings.isEmpty(tenken.tenkenkanoyobi) and !#lists.contains({'1','2','3','4'},tenken.tenkenkanoyobi)}" th:value="${tenken.tenkenkanoyobi}" th:text="${tenken.tenkenkanoyobi}" selected></option>
+                                        </select>
+                                    </td>
+
+                                    <!-- 夜間対応 -->
+                                    <td class="col-yakan" style="text-align:center;">
+                                        <input type="checkbox"
+                                               th:name="'yakantaioumu_' + ${tenken.tkTenkenId}"
+                                               th:checked="${tenken.yakantaioumu == '1'}"
+                                               th:disabled="${!costsEditable}"/>
+                                    </td>
+
+                                    <!-- 備考 -->
+                                    <td class="col-biko">
+                                        <input type="text" name="tenkenBikos" data-label="備考"
+                                               th:value="${tenken.biko}" maxlength="4000" th:readonly="${!costsEditable}"/>
+                                    </td>
+
+                                    <!-- 監査（ReadOnly） -->
+                                    <td class="col-dt" style="background:var(--color-readonly-bg);"
+                                        th:text="${audit['tenken_' + tenken.tkTenkenId].createdDt}"></td>
+                                    <td class="col-by" style="background:var(--color-readonly-bg);"
+                                        th:text="${audit['tenken_' + tenken.tkTenkenId].createdBy}"></td>
+                                    <td class="col-dt" style="background:var(--color-readonly-bg);"
+                                        th:text="${audit['tenken_' + tenken.tkTenkenId].lastupdateDt}"></td>
+                                    <td class="col-by" style="background:var(--color-readonly-bg);"
+                                        th:text="${audit['tenken_' + tenken.tkTenkenId].lastupdateBy}"></td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(tenkenList)}">
+                                    <td colspan="24" style="text-align:center; color:#999;">（点検情報なし）</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+<div class="period-bottom"><section class="payment-section">
+                    <!-- ===== 支払情報エリア ===== -->
+                    <!-- 【変換元】MCM_TK_SIHARAI + Tsuki01〜12CheckBox -->
+                    <div class="sub-section-label">≪支払情報≫</div>
+                    <div th:if="${siharai != null}">
+                        <input type="hidden" th:name="'siharaiVersion_' + ${siharai.tkSiharaiId}" th:value="${siharai.lastupdateDt}"/>
+                        <input type="hidden" name="siharaiId" th:value="${siharai.tkSiharaiId}"/>
+                        <input type="hidden" name="siharaiKikanId" th:value="${siharai.tkKikanId}"/>
+                        <div class="siharai-area">
+                            <div>
+                                <div class="siharai-kaisu-row">
+                                    <span>回数</span>
+                                    <input type="text" name="siharaiKaisu"
+                                           th:value="${siharai.kaisu != null ? siharai.kaisu.stripTrailingZeros().toPlainString() : ''}" style="width:40px; text-align:right;" th:readonly="${!costsEditable}"/>
+                                    <span>回</span>
+                                </div>
+                                <div class="tsuki-grid">
+                                    <label th:each="m : ${#numbers.sequence(1,12)}">
+                                        <input type="checkbox" th:name="'siharaiTsuki_' + ${siharai.tkSiharaiId}"
+                                               th:value="${m}"
+                                               th:checked="${siharai.getShiharaiTsukiAt(m - 1)}"
+                                               th:disabled="${!costsEditable}"/>
+                                        <span th:text="${m} + '月'"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="siharai-biko">
+                                <div>備考</div>
+                                <textarea name="siharaiBiko" rows="3" style="width:400px;"
+                                          maxlength="4000" data-label="備考" th:text="${siharai.biko}" th:readonly="${!costsEditable}"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div th:if="${siharai == null}" style="color:#999; font-size:12px; padding:4px;">（支払情報なし）</div>
+
+</section><section class="attachment-section">
+                    <!-- ===== 添付ファイルエリア ===== -->
+                    <!-- 【変換元】MCM_TK_TENPUDataGridView + FileUpButton / FileDelButton -->
+                    <div class="sub-section-label">≪添付資料≫</div>
+                    <div class="tenpu-area-toolbar">
+                        <input type="file" class="attachment-file-input" hidden data-mcm-ignore-dirty tabindex="-1" th:name="'attachmentFile_' + ${selectedKikan.tkKikanId}" th:disabled="${!periodEditable or selectedKikan.tkKikanId.signum() < 0}" aria-label="添付ファイル" onchange="uploadAttachment()"/>
+                        <button type="button" class="btn" th:disabled="${!periodEditable or selectedKikan.tkKikanId.signum() < 0}" onclick="chooseAttachment()">ファイル追加</button><button type="button" class="btn" th:disabled="${!canDeleteAttachment or selectedKikan.tkKikanId.signum() &lt; 0}" onclick="deleteSelectedAttachment()">ファイル削除</button>
+                    </div>
+<!-- [共通化 B4/B6/B7] 並び替え（ファイル名はリンクの表示文字で比較）、列固定は▶列 -->
+<div class="attachment-scroll"><table class="tenpu-grid" data-grid="tenpu" data-frozen-cols="1" data-no-fill>
+                        <thead>
+                            <tr><th class="row-pointer" data-initial-width="44" aria-label="行番号・行選択"></th>
+                                <th data-initial-width="350" class="col-filename sortable" data-sort-key="tenpufileNk">ファイル名<span class="sort-indicator"></span></th>
+                                <th data-initial-width="100" class="col-shoninjotai sortable" data-sort-key="shoninjotai">承認状態<span class="sort-indicator"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="tenpu, rowStat : ${tenpuList}" th:data-attachment-id="${tenpu.tkTenpuId}"><td class="row-pointer" tabindex="0" role="button" th:aria-label="${rowStat.count} + '行目を選択'" aria-pressed="false"><span class="row-head-content"><span class="row-marker" aria-hidden="true">▶</span><span class="row-number" th:text="${rowStat.count}"></span></span></td>
+                                <td class="col-filename">
+                                    <input type="hidden" name="tenpuIds"         th:value="${tenpu.tkTenpuId}"/>
+                                    <input type="hidden" name="tenpuKikanIds"    th:value="${tenpu.tkKikanId}"/>
+                                    <input type="hidden" name="tenpuFileNks"     th:value="${tenpu.tenpufileNk}"/>
+                                    <input type="hidden" name="tenpuDirectories" th:value="${tenpu.directory}"/>
+                                    <input type="hidden" name="tenpuShoninjotais" th:value="${tenpu.shoninjotai}"/>
+                                    <a th:href="@{/mcm1005u/attachment/download(tkKeiyakuId=${keiyaku.tkKeiyakuId},tkTenpuId=${tenpu.tkTenpuId})}" data-mcm-no-progress="true" th:text="${tenpu.tenpufileNk}"></a>
+                                </td>
+                                <!-- [不一致修正] VB版 SHONINJOTAI_TENPU_ComboBox（McmShoninJotaiDataTable_Item.xml）準拠：区分コードではなく名称を表示する -->
+                                <td class="col-shoninjotai" th:text="${tenpu.shoninjotai == '0' ? '作成中' : (tenpu.shoninjotai == '1' ? '審査中' : (tenpu.shoninjotai == '2' ? '承認中' : (tenpu.shoninjotai == '3' ? '承認済' : (tenpu.shoninjotai == '4' ? '差戻中' : ''))))}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+</div></section></div>
+                </div><!-- /th:if selectedKikan != null -->
+
+                <div th:if="${selectedKikan == null}" style="padding:20px; color:#999; text-align:center;">
+                    期間が登録されていません。
+                </div>
+
+            </div><!-- /kikan-panel -->
+
+            <!-- ========== ボタンエリア ========== -->
+            <!-- 【変換元】UpdateButton / SinseiButton (LockReleaseButtonは条件付き) -->
+            <div class="btn-area-bottom">
+                <button type="submit" form="releaseLockForm" class="btn" th:if="${canReleaseLock == true}"
+                        th:disabled="${lockReleased == true or selectionPending == true}">ロック解除</button>
+                <!-- 【変換元】SinseiButton (AuthorityIsThrough=False) -->
+                <button type="button" class="btn" id="sinseiBtn"
+                        th:disabled="${canApply != true}"
+                        onclick="confirmSinsei()">申請</button>
+                <button type="button" class="btn" id="reportBtn" th:disabled="${!canEditDetails or selectedKikan == null}"
+                        onclick="issueReport()">契約発行</button>
+                <!-- 【変換元】UpdateButton (AuthorityIsThrough=False) -->
+                <button type="button" class="btn" id="saveBtn"
+                        th:disabled="${!canUpdate}"
+                        onclick="confirmSave()">登録</button>
+            </div>
+
+        </form><!-- /mainForm -->
+        <form id="releaseLockForm" th:action="@{/mcm1005u/releaseLock}" method="post" style="display:none;">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" name="tkKeiyakuId" th:value="${keiyaku.tkKeiyakuId}"/>
+            <input type="hidden" name="torihikisakiNk" th:value="${torihikisakiNk}"/>
+            <input type="hidden" name="nonyusakiNk" th:value="${nonyusakiNk}"/>
+            <input type="hidden" name="selectedKikanIndex" id="releaseLockKikanIndex" th:value="${selectedKikanIndex}"/>
+            <input type="hidden" name="tabId" th:value="${tabId}"/>
+        </form>
+
+        <!-- 添付削除用フォーム（非表示） -->
+        <form id="deleteTenpuForm" th:action="@{/mcm1005u/deleteTenpu}" method="post" style="display:none;">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" name="tkTenpuId" id="deleteTenpuId"/>
+            <input type="hidden" name="tkKeiyakuId" th:value="${keiyaku?.tkKeiyakuId}"/>
+            <input type="hidden" name="torihikisakiNk" th:value="${torihikisakiNk}"/>
+            <input type="hidden" name="nonyusakiNk" th:value="${nonyusakiNk}"/>
+            <input type="hidden" name="selectedKikanIndex" id="deleteTenpuKikanIndex" value="0"/>
+            <input type="hidden" name="tabId" th:value="${tabId}"/>
+        </form>
+
+        <!-- 申請用フォーム（非表示） -->
+        <form id="sinseiForm" th:action="@{/mcm1005u/sinsei}" method="post" style="display:none;">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" name="tkKeiyakuId" th:value="${keiyaku?.tkKeiyakuId}"/>
+            <input type="hidden" name="tkKikanId" id="sinseiKikanId"
+                   th:value="${selectedKikan?.tkKikanId}"/>
+            <input type="hidden" name="torihikisakiNk" th:value="${torihikisakiNk}"/>
+            <input type="hidden" name="nonyusakiNk" th:value="${nonyusakiNk}"/>
+            <input type="hidden" name="selectedKikanIndex" id="sinseiKikanIndex" value="0"/>
+            <input type="hidden" name="tabId" th:value="${tabId}"/>
+        </form>
+
+    <!-- MCM1006U 起動用フォーム（変更ボタン） -->
+    <!-- 【変換元】TabHenkoButtonClick → Mcm1005uScreen.vb LaunchMcm1006u -->
+    <form id="launchMcm1006uForm" th:action="@{/mcm1005u/launchMcm1006u}" method="post" style="display:none;">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <input type="hidden" name="tkKeiyakuId"       th:value="${keiyaku?.tkKeiyakuId}"/>
+        <input type="hidden" name="tkKikanId"         id="launchKikanId"
+               th:value="${selectedKikan?.tkKikanId}"/>
+        <input type="hidden" name="tekiyobi"          id="launchTekiyobi"/>
+        <input type="hidden" name="torihikisakiNk"    th:value="${torihikisakiNk}"/>
+        <input type="hidden" name="nonyusakiNk"       th:value="${nonyusakiNk}"/>
+        <input type="hidden" name="selectedKikanIndex" id="launchKikanIndex" th:value="${selectedKikanIndex}"/>
+        <input type="hidden" name="tabId"             th:value="${tabId}"/>
+    </form>
+
+    </div><!-- /content -->
+
+    <script th:inline="javascript">
+    /*
+     * ===== [共通化 B4・B5] 列見出しクリックによる並び替え（共通仕様9.1章／MCM0017U・MCM0019U準拠） =====
+     * ・th.sortable の見出しをクリックすると、表示中の行を DOM 上で並び替える（サーバーへの再検索は行わない）。
+     *   同じ列を続けてクリックすると昇順（▲）・降順（▼）を交互に切り替える。他の列の▲▼は消す。
+     * ・data-sort-type：number（数値。金額の￥・カンマは除く）／checkbox（チェックなし→あり）／未指定（文字列。
+     *   プルダウンは表示名、入力欄は入力値、日付は文字列で比較）。空欄は昇順で先頭。値が同じ行は並び替え前の順序を保つ。
+     * ・「（～なし）」の行（▶列の無い行）は並び替えず末尾に残す。▶列の行番号は並び替え後に振り直す。
+     * ・登録・添付追加/削除・ロック解除・機器選定の反映による自画面の再表示（PRG）の直前に、各グリッドの
+     *   {key, dir} と行の並び（点検ID・添付ID）を sessionStorage（mcm1005uSort）へ保存し、再表示時に1回だけ読み出して削除する。
+     *   再表示時に送信値（submittedValues）を「同じ名前の項目の出現順」で戻す処理があるため、行の並びは
+     *   その復元より前に、送信時と同じ並びへ戻す（このスクリプトを先に実行する）。
+     * ・並び替えても行内の項目（点検ID・回数・可能曜日・備考等）は同じ行の中で一緒に移動するため、
+     *   送信時の行内の対応は変わらない。行選択・添付削除は行の data 属性・行内の項目から都度取得する。
+     */
+    (function () {
+        const SORT_STORAGE_KEY = 'mcm1005uSort';
+        const idMapping = /*[[${uiIdMapping}]]*/ null;
+        const hasSubmittedValues = /*[[${submittedValues != null}]]*/ false;
+        const plainId = v => String(v ?? '').replace(/\.0+$/, '');
+        function gridKind(table) {
+            if (table.classList.contains('kikijoho-grid')) return 'kiki';
+            if (table.classList.contains('company-grid')) return 'company';
+            if (table.classList.contains('tenken-grid')) return 'tenken';
+            if (table.classList.contains('tenpu-grid')) return 'tenpu';
+            return '';
+        }
+        /* 行の識別子（点検ID／添付ID）。機器情報は送信項目を持たないため並び順の保存は不要（列と方向だけで並べ直す） */
+        function rowId(tr, kind) {
+            if (kind === 'tenken') return plainId(tr.querySelector('[name=tenkenIds]')?.value);
+            if (kind === 'company') {
+                const el = tr.querySelector('[name^="hoshugaisha_"]');
+                return el ? plainId(el.name.slice('hoshugaisha_'.length)) : '';
+            }
+            if (kind === 'tenpu') return plainId(tr.dataset.attachmentId);
+            return '';
+        }
+        const isDataRow = tr => !!tr.querySelector(':scope > td.row-pointer');
+        const dataRows = tbody => Array.from(tbody.rows).filter(isDataRow);
+        const otherRows = tbody => Array.from(tbody.rows).filter(tr => !isDataRow(tr));
+        function cellValue(tr, idx, type) {
+            const td = tr.cells[idx];
+            if (type === 'checkbox') {
+                const cb = td ? td.querySelector('input[type=checkbox]') : null;
+                return cb && cb.checked ? 1 : 0;
+            }
+            let text = '';
+            if (td) {
+                const select = td.querySelector('select');
+                const input = td.querySelector('input[type=text]');
+                text = select ? (select.selectedOptions[0]?.textContent ?? '') : input ? input.value : td.textContent;
+            }
+            text = String(text ?? '').trim();
+            if (type === 'number') {
+                const n = parseFloat(text.replace(/[¥￥,\s]/g, ''));
+                return (text === '' || isNaN(n)) ? Number.NEGATIVE_INFINITY : n;
+            }
+            return text;
+        }
+        function compareValues(a, b, type) {
+            if (type === 'number' || type === 'checkbox') return a < b ? -1 : (a > b ? 1 : 0);
+            return a.localeCompare(b, 'ja');
+        }
+        /* ▶列の行番号（・読み上げ名）を表示順に振り直す */
+        function renumber(tbody) {
+            dataRows(tbody).forEach((tr, i) => {
+                const num = tr.querySelector('.row-number');
+                if (num) num.textContent = String(i + 1);
+                tr.querySelector(':scope > td.row-pointer')?.setAttribute('aria-label', (i + 1) + '行目を選択');
+            });
+        }
+        function place(tbody, rows) {
+            const frag = document.createDocumentFragment();
+            rows.forEach(tr => frag.appendChild(tr));
+            otherRows(tbody).forEach(tr => frag.appendChild(tr));
+            tbody.appendChild(frag);
+            renumber(tbody);
+        }
+        const states = new Map();   // table → { th, dir }
+        const syncedOrders = new Map();   // linked sibling table → { dir, order }
+        function updateIndicators(table) {
+            const st = states.get(table);
+            table.querySelectorAll('thead th.sortable').forEach(th => {
+                const on = !!st && st.th === th;
+                const ind = th.querySelector('.sort-indicator');
+                if (ind) ind.textContent = on ? (st.dir === 'asc' ? '▲' : '▼') : '';
+                /* ▲▼を表示している列だけ、表示領域ぶん右余白を広げる */
+                th.classList.toggle('sorted', on);
+            });
+        }
+        /* 【VB版準拠】保守情報と点検情報は同一 BindingSource 相当のため、片方を並べ替えた時はもう片方も同じ行順に揃える */
+        function syncSiblingGrid(table) {
+            const kind = gridKind(table);
+            if (kind !== 'company' && kind !== 'tenken') return;
+            const pane = table.closest('.period-pane');
+            const siblingKind = kind === 'company' ? 'tenken' : 'company';
+            const sibling = pane?.querySelector(kind === 'company' ? '.tenken-grid' : '.company-grid');
+            const tbody = table.tBodies[0], siblingTbody = sibling?.tBodies[0];
+            if (!tbody || !siblingTbody) return;
+            const orderIds = dataRows(tbody).map(tr => rowId(tr, kind));
+            const pos = new Map(orderIds.map((id, i) => [id, i]));
+            const siblingRows = dataRows(siblingTbody);
+            const ordered = siblingRows.slice().sort((a, b) => {
+                const ai = pos.has(rowId(a, siblingKind)) ? pos.get(rowId(a, siblingKind)) : Number.MAX_SAFE_INTEGER;
+                const bi = pos.has(rowId(b, siblingKind)) ? pos.get(rowId(b, siblingKind)) : Number.MAX_SAFE_INTEGER;
+                return ai - bi;
+            });
+            place(siblingTbody, ordered);
+            states.delete(sibling);
+            updateIndicators(sibling);
+            syncedOrders.set(sibling, { dir: states.get(table)?.dir || 'asc', order: orderIds });
+        }
+        function sortBy(table, th, dir) {
+            const tbody = table.tBodies[0];
+            if (!tbody) return;
+            const type = th.dataset.sortType || 'text';
+            const idx = th.cellIndex;
+            const factor = dir === 'asc' ? 1 : -1;
+            const keyed = dataRows(tbody).map((tr, i) => ({ tr, v: cellValue(tr, idx, type), i }));
+            keyed.sort((a, b) => (compareValues(a.v, b.v, type) * factor) || (a.i - b.i));
+            place(tbody, keyed.map(k => k.tr));
+            syncedOrders.delete(table);
+            states.set(table, { th, dir });
+            updateIndicators(table);
+            syncSiblingGrid(table);
+        }
+        const tables = Array.from(document.querySelectorAll('.period-pane table'));
+        tables.forEach(table => {
+            /* 列幅調整のつまみ（.col-resizer）から始まった操作では並び替えない（キャプチャで判定） */
+            let downOnGrip = false;
+            table.querySelectorAll('thead th.sortable').forEach(th => {
+                const markGrip = e => { downOnGrip = !!(e.target.closest && e.target.closest('.col-resizer')); };
+                th.addEventListener('pointerdown', markGrip, true);
+                th.addEventListener('mousedown', markGrip, true);
+                th.addEventListener('click', e => {
+                    if (downOnGrip || (e.target.closest && e.target.closest('.col-resizer'))) { downOnGrip = false; return; }
+                    const st = states.get(table);
+                    sortBy(table, th, (st && st.th === th && st.dir === 'asc') ? 'desc' : 'asc');
+                });
+            });
+        });
+        const storageKeyOf = table => plainId(table.closest('.period-pane')?.dataset.kikanId) + ':' + gridKind(table);
+        /* 自画面を再表示する送信・遷移の直前に呼ぶ（sendForm・ロック解除・機器選定の反映） */
+        window.mcm1005uSaveSort = function () {
+            const saved = {};
+            states.forEach((st, table) => {
+                if (!table.isConnected || !table.tBodies[0]) return;
+                const kind = gridKind(table);
+                const order = dataRows(table.tBodies[0]).map(tr => rowId(tr, kind));
+                saved[storageKeyOf(table)] = { key: st.th.dataset.sortKey, dir: st.dir, order: order.length && order.every(Boolean) ? order : null };
+            });
+            syncedOrders.forEach((sync, table) => {
+                if (!table.isConnected || !table.tBodies[0] || states.has(table)) return;
+                const kind = gridKind(table);
+                const order = dataRows(table.tBodies[0]).map(tr => rowId(tr, kind));
+                saved[storageKeyOf(table)] = { key: '__sync', dir: sync.dir, order: order.length && order.every(Boolean) ? order : null };
+            });
+            try {
+                if (Object.keys(saved).length) sessionStorage.setItem(SORT_STORAGE_KEY, JSON.stringify(saved));
+                else sessionStorage.removeItem(SORT_STORAGE_KEY);
+            } catch (_) { }
+        };
+        /* 再表示時：1回だけ読み出して削除し、同じ列・同じ方向で並べ直す */
+        let saved = null;
+        try {
+            const raw = sessionStorage.getItem(SORT_STORAGE_KEY);
+            sessionStorage.removeItem(SORT_STORAGE_KEY);
+            saved = raw ? JSON.parse(raw) : null;
+        } catch (_) { saved = null; }
+        if (saved && typeof saved === 'object') {
+            /* 新規登録で採番された期間ID・点検IDは、サーバーから渡される仮ID→採番後IDの対応で読み替える */
+            const mapPeriod = id => plainId(idMapping?.periods?.[id] ?? id);
+            const mapRow = (id, kind) => (kind === 'tenken' || kind === 'company') ? plainId(idMapping?.inspections?.[id] ?? id) : id;
+            const byKey = {};
+            Object.entries(saved).forEach(([k, v]) => {
+                const p = k.lastIndexOf(':');
+                if (p > 0) byKey[mapPeriod(k.slice(0, p)) + k.slice(p)] = v;
+            });
+            tables.forEach(table => {
+                const st = byKey[storageKeyOf(table)];
+                if (!st || (st.dir !== 'asc' && st.dir !== 'desc')) return;
+                const tbody = table.tBodies[0];
+                if (!tbody) return;
+                const kind = gridKind(table);
+                if (st.key === '__sync') {
+                    if (Array.isArray(st.order)) {
+                        const pos = new Map(st.order.map((id, i) => [mapRow(plainId(id), kind), i]));
+                        const rows = dataRows(tbody);
+                        const known = rows.filter(tr => pos.has(rowId(tr, kind)));
+                        const unknown = rows.filter(tr => !pos.has(rowId(tr, kind)));
+                        known.sort((a, b) => pos.get(rowId(a, kind)) - pos.get(rowId(b, kind)));
+                        place(tbody, known.concat(unknown));
+                        syncedOrders.set(table, { dir: st.dir, order: dataRows(tbody).map(tr => rowId(tr, kind)) });
+                        updateIndicators(table);
+                    }
+                    return;
+                }
+                const th = Array.from(table.querySelectorAll('thead th.sortable')).find(h => h.dataset.sortKey === st.key);
+                if (!th) return;
+                if (Array.isArray(st.order)) {
+                    /* 送信時の行の並びへ戻す（送信値の復元・入力後に値が変わった行の位置ずれを防ぐ） */
+                    const pos = new Map(st.order.map((id, i) => [mapRow(plainId(id), kind), i]));
+                    const rows = dataRows(tbody);
+                    const known = rows.filter(tr => pos.has(rowId(tr, kind)));
+                    const unknown = rows.filter(tr => !pos.has(rowId(tr, kind)));
+                    if (!unknown.length || hasSubmittedValues) {
+                        known.sort((a, b) => pos.get(rowId(a, kind)) - pos.get(rowId(b, kind)));
+                        place(tbody, known.concat(unknown));
+                        states.set(table, { th, dir: st.dir });
+                        updateIndicators(table);
+                        return;
+                    }
+                }
+                sortBy(table, th, st.dir);
+            });
+        }
+    })();
+    </script>
+
+    <script th:inline="javascript">
+    // ── 期間タブ選択 ──
+    // 【変換元】KikanTabControl_SelectedIndexChanged
+    function selectKikanTab(el, focusTab) {
+        document.getElementById('selectedKikanIndex').value = el.dataset.index;
+        const rlIdx = document.getElementById('releaseLockKikanIndex');
+        if (rlIdx) rlIdx.value = el.dataset.index;
+        document.querySelectorAll('.kikan-tab').forEach(t => {
+            const active = t === el;
+            t.classList.toggle('active', active);
+            t.tabIndex = active ? 0 : -1;
+            t.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.period-pane').forEach(p => p.hidden = p.dataset.index !== el.dataset.index);
+        if (focusTab === true) el.focus({ preventScroll: true });
+        requestAnimationFrame(setupGrids);
+    }
+    (() => {
+        const tabs = Array.from(document.querySelectorAll('#kikanTabs .kikan-tab'));
+        tabs.forEach((tab, idx) => {
+            tab.addEventListener('keydown', e => {
+                if (e.ctrlKey || e.altKey || e.metaKey) return;
+                let nextIdx = -1;
+                if (e.key === 'ArrowRight') nextIdx = Math.min(tabs.length - 1, idx + 1);
+                else if (e.key === 'ArrowLeft') nextIdx = Math.max(0, idx - 1);
+                else if (e.key === 'Home') nextIdx = 0;
+                else if (e.key === 'End') nextIdx = tabs.length - 1;
+                else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectKikanTab(tab, true); return; }
+                else return;
+                e.preventDefault();
+                if (nextIdx >= 0 && tabs[nextIdx]) selectKikanTab(tabs[nextIdx], true);
+            });
+        });
+        document.addEventListener('keydown', e => {
+            if (tabs.length < 2) return;
+            const inPanel = e.target && e.target.closest && e.target.closest('#kikanTabs, #kikanPanel');
+            if (!inPanel) return;
+            let step = 0;
+            if (e.ctrlKey && !e.altKey && !e.metaKey && e.key === 'Tab') step = e.shiftKey ? -1 : 1;
+            else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'PageDown' || e.key === 'PageUp')) step = e.key === 'PageDown' ? 1 : -1;
+            if (!step) return;
+            e.preventDefault();
+            const cur = Math.max(0, tabs.findIndex(t => t.classList.contains('active')));
+            const next = (cur + step + tabs.length) % tabs.length;
+            selectKikanTab(tabs[next], false);
+        });
+    })();
+    const mainForm = document.getElementById('mainForm');
+    (() => {
+        if (!window.history || !window.history.replaceState) return;
+        const url = new URL(location.href);
+        let changed = false;
+        const currentTabId = /*[[${tabId}]]*/ null;
+        if (currentTabId && !url.searchParams.has('tabId')) {
+            url.searchParams.set('tabId', currentTabId);
+            changed = true;
+        }
+        const currentContractId = mainForm?.elements?.tkKeiyakuId?.value;
+        if (currentContractId && currentContractId !== '0' && !url.searchParams.has('tkKeiyakuId')) {
+            url.searchParams.set('tkKeiyakuId', currentContractId);
+            changed = true;
+        }
+        if (changed) {
+            history.replaceState(null, '', url.toString());
+        }
+    })();
+    const submittedValues = /*[[${submittedValues}]]*/ null;
+    if (submittedValues) {
+        const SKIP_RECOVERY = new Set([
+            '_csrf', 'draftToken', 'operation', 'attachmentPeriodId', 'tabId',
+            'tkKeiyakuId', 'keiyakuVersion', 'torihikisakiNk', 'nonyusakiNk', 'selectedKikanIndex',
+            'kikanIds', 'tenkenIds', 'siharaiId', 'siharaiKikanId',
+            'tenpuIds', 'tenpuKikanIds', 'tenpuFileNks', 'tenpuDirectories', 'tenpuShoninjotais'
+        ]);
+        const positions = {};
+        Array.from(mainForm.elements).forEach(el => {
+            if (!el.name || el.disabled || el.type === 'file' || el.type === 'button' || el.type === 'submit') return;
+            if (SKIP_RECOVERY.has(el.name) || /^(?:kikan|tenken|siharai)Version_/.test(el.name)) return;
+            const values = submittedValues[el.name] || [];
+            if (el.type === 'checkbox') {
+                el.checked = values.includes(el.value);
+            } else {
+                const position = positions[el.name] || 0;
+                if (el.type !== 'hidden' && position < values.length) el.value = values[position];
+                positions[el.name] = position + 1;
+            }
+        });
+    }
+    const selectionPending = /*[[${selectionPending == true}]]*/ false;
+    const selectionInputKey = 'mcm1005u-selection-input-' + mainForm.elements.tkKeiyakuId.value;
+    function uiId(value) { return String(value ?? '').replace(/\.0+$/, ''); }
+    function inputKey(el) {
+        const pane = uiId(el.closest('.period-pane')?.dataset.kikanId || 'header');
+        const row = uiId(el.closest('tr')?.querySelector('[name=tenkenIds]')?.value || '');
+        const name = el.name.replace(/^(tenkenTsuki_|yakantaioumu_)(-?\d+)\.0+(?=_|$)/, '$1$2');
+        return pane + ':' + row + ':' + name + ':' + el.type + (el.type === 'checkbox' ? ':' + el.value : '');
+    }
+    function editableFields() {
+        return Array.from(mainForm.elements).filter(el => el.name && !['hidden','file','submit','button'].includes(el.type));
+    }
+    let restoredSelectionInputs = false;
+    if (!submittedValues) {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(selectionInputKey) || 'null');
+            restoredSelectionInputs = !!saved;
+            if (saved) for (const el of editableFields()) {
+                // Selection determines the new dates; retain the other edits by period/inspection ID.
+                if (selectionPending && ['kaisiDts','syuryoDts','hyojungokeiKins','sikirisyokeiKins','syusseinebikiKins','sikirigokeiKins'].includes(el.name)) continue;
+                const value = saved[inputKey(el)];
+                if (value !== undefined) { if (el.type === 'checkbox') el.checked = value; else el.value = value; }
+            }
+            sessionStorage.removeItem(selectionInputKey);
+        } catch (error) { console.warn('入力の復元に失敗しました', error); }
+    }
+    // 金額表示はVBのC0に合わせる（空・小数・負値を含む）。編集中は記号を外し、入力値の精度は変えない。
+    function rawMoney(value) {
+        const s = String(value ?? '').trim();
+        if (s === '') return '';
+        let cleaned = s.replace(/^[¥￥]/, '');
+        if (/^[+-][¥￥]/.test(cleaned)) cleaned = cleaned[0] + cleaned.slice(2);
+        if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(cleaned)) return null;
+        return cleaned.replace(/,/g, '');
+    }
+    function formatMoney(input) {
+        const raw = rawMoney(input.value);
+        if (raw === null || raw === '') return;
+        const sign = raw[0] === '-' || raw[0] === '+' ? raw[0] : '';
+        const body = sign ? raw.slice(1) : raw;
+        const [intPart, decPart] = body.split('.');
+        const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        input.value = (sign === '-' ? '-¥' : '¥') + formattedInt + (decPart !== undefined ? '.' + decPart : '');
+    }
+    mainForm.querySelectorAll('[data-money]').forEach(input => {
+        formatMoney(input);
+        input.addEventListener('focus', () => {
+            const raw = rawMoney(input.value);
+            if (!input.readOnly && raw !== null) input.value = raw;
+        });
+    });
+    let dirty = !!submittedValues || selectionPending || restoredSelectionInputs;
+    // 【変換元】Mcm1005uScreen.vb checkChangedStatus()：表示時の入力値と比較して実質的な変更の有無を判定する
+    //   （入力して元に戻した場合も変更なしとする）。金額の書式整形後の値を初期値として保持する。
+    //   画面操作の状態を表す項目（送信区分・選択タブ等）は比較対象外とし、それ以外は hidden 項目も比較する。
+    const SNAPSHOT_IGNORED = new Set(['operation', 'attachmentPeriodId', 'selectedKikanIndex', 'draftToken', 'tabId']);
+    function fieldSnapshot() {
+        return JSON.stringify(Array.from(mainForm.elements)
+            .filter(el => el.name && !SNAPSHOT_IGNORED.has(el.name) && !['file','submit','button'].includes(el.type))
+            .map(el => [el.name, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]));
+    }
+    const initialFieldSnapshot = fieldSnapshot();
+    function recalcDirty() {
+        contractEdited = (fieldSnapshot() !== initialFieldSnapshot);
+        dirty = contractEdited || !!submittedValues || selectionPending || restoredSelectionInputs;
+    }
+    function markContractDirty(event) {
+        // 添付選択と変更摘要開始日は変更の印に含めない（VB: ChangedCheckIsThrough）。
+        if (event.target.matches('input[type=file], .tekiyobiDt') || event.target.readOnly || event.target.disabled) return;
+        recalcDirty();
+    }
+    // 【変換元】CPBaseForm.vb CheckChangeStatus()：閉じる／戻るの確認は Form の変更ステータスで判定する。
+    //   新規契約で MCM1006U の摘要から ForwardScreen した直後は DisplayScreen が InitChangeStatus するため確認しない
+    //   （登録・契約書発行の変更有無は checkChangedStatus のデータセット変更で判定するため dirty をそのまま使う）。
+    const selectionChanged = /*[[${selectionChanged == true}]]*/ false;
+    let contractEdited = false;
+    function leaveDirty() {
+        if (!dirty) return false;
+        return !selectionPending || selectionChanged || contractEdited || !!submittedValues || restoredSelectionInputs;
+    }
+    mainForm.addEventListener('input', markContractDirty);
+    mainForm.addEventListener('change', markContractDirty);
+    mainForm.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.target.matches('input[type=text]')) event.preventDefault();
+    });
+    window.addEventListener('beforeunload', event => {
+        if (leaveDirty()) { event.preventDefault(); event.returnValue = ''; }
+    });
+    // ── 閉じる／戻る ──
+    // 【変換元】CPBaseForm.vb CloseButton_Click(FormClosing) / BackButton_Click → CheckChangeStatus()
+    //   未保存の変更がある場合は FWM_0016G「データが変更されています。破棄されますがよろしいですか？」を
+    //   他画面と同じ共通の確認ダイアログで表示する（ブラウザ既定の離脱確認は出さない）。
+    document.querySelectorAll('.header a.btn-close').forEach(link => link.addEventListener('click', async event => {
+        // common.js の閉じる処理より先に止め、確認後にこちらで閉じる／遷移する。
+        event.preventDefault();
+        if (leaveDirty() && !await McmNotifications.confirm('データが変更されています。破棄されますがよろしいですか？')) return;
+        dirty = false;
+        const href = link.href;
+        const isClose = link.textContent.trim() === '閉じる';
+        if (isClose && window.opener && !window.opener.closed && window.McmCommon) {
+            // メニュー等から開いたタブ：編集中の下書き・ロック解除状態を破棄してからタブを閉じる。
+            try { await fetch(href, { credentials: 'same-origin', cache: 'no-store' }); } catch (_) {}
+            window.McmCommon.markLeaving();
+            window.close();
+            // ブラウザがタブを閉じなかった場合（タブ内で画面遷移済み等）は閉じる処理のURLへ遷移する。
+            setTimeout(() => { if (!window.closed) window.location.assign(href); }, 0);
+            return;
+        }
+        if (window.McmCommon) window.McmCommon.markLeaving();
+        window.location.assign(href);
+    }));
+    // [共通化 B5] 自画面への再表示（登録・申請・契約発行・添付追加/削除・変更の同一タブ遷移）の直前に並び替え状態を保存する
+    function sendForm(form) { rememberPosition(); window.mcm1005uSaveSort?.(); dirty = false; form.requestSubmit(); }
+    // [共通化 B5] ロック解除（submit ボタンで releaseLockForm を送信 → 自画面へ再表示）も同様に保存する
+    document.getElementById('releaseLockForm')?.addEventListener('submit', () => window.mcm1005uSaveSort?.());
+    async function requireSaved() {
+        if (!dirty) return true;
+        await McmNotifications.error('変更内容を登録してから実行してください。');
+        return false;
+    }
+    function activePeriod() { return document.querySelector('.period-pane:not([hidden])'); }
+    /**
+     * 期間タブごとの月チェック。処理を続行してよい場合は true を返す。
+     * 【変換元】Mcm1005uScreen.vb UpdButton()
+     *   ・編集可否に関係なく、すべての期間タブを先頭から順にチェックする。
+     *   ・タブごとに 点検月チェック(MSG_0103) → 開始月の支払チェック確認(MSG_0105) → 支払回数チェック(MSG_0104) の順。
+     *   ・回数は CPCommonUtility.ToZeroFromNull 準拠で、未入力は0として扱う（書式チェックは fieldError で実施済み）。
+     */
+    async function checkPeriodMonths() {
+        const toCount = value => /^\d{1,2}$/.test(String(value ?? '').trim()) ? Number(String(value).trim()) : 0;
+        for (const pane of document.querySelectorAll('.period-pane')) {
+            // 点検月チェック：点検回数 < 月チェック数 の場合はエラー
+            for (const row of pane.querySelectorAll('.tenken-grid tbody tr')) {
+                const count = row.querySelector('[name=tenkenkaisus]');
+                if (!count) continue;
+                const checks = row.querySelectorAll('[name^=tenkenTsuki_]:checked').length;
+                if (toCount(count.value) < checks) { markFieldError(count); await McmNotifications.error('点検回数と月のチェックの数が一致していません。'); return false; }
+            }
+            // 開始月の支払チェック確認：キャンセルで中止、OKで続行
+            const start = pane.querySelector('[name=kaisiDts]')?.value ?? '';
+            const month = Number(start.trim().replaceAll('-', '/').split('/')[1]);
+            const paymentChecks = Array.from(pane.querySelectorAll('[name^=siharaiTsuki_]:checked'));
+            if (month >= 1 && month <= 12 && !paymentChecks.some(c => Number(c.value) === month)) {
+                if (!await McmNotifications.confirm('期間の開始月に支払チェックがされてません。処理を続行してもよろしいですか？')) return false;
+            }
+            // 支払回数チェック：支払回数 < 月チェック数 の場合はエラー
+            const paymentCount = pane.querySelector('[name=siharaiKaisu]');
+            if (toCount(paymentCount?.value) < paymentChecks.length) { markFieldError(paymentCount); await McmNotifications.error('支払回数と月のチェックの数が一致していません。'); return false; }
+        }
+        return true;
+    }
+    // All four grids start unselected. Equipment supports read-only cell selection;
+    // attachment rows and two-click editing in the other grids keep their own behavior.
+    function clearGridRows(table) {
+        table.querySelectorAll('tbody tr').forEach(row => {
+            row.classList.remove('selected','attachment-selected');
+            row.removeAttribute('aria-selected');
+            row.querySelector('.row-pointer')?.setAttribute('aria-pressed','false');
+        });
+    }
+    function selectGridRow(row) {
+        const table=row.closest('table');
+        clearGridRows(table);
+        document.querySelectorAll('.cell-selected').forEach(cell=>cell.classList.remove('cell-selected'));
+        row.classList.add('selected'); row.setAttribute('aria-selected','true');
+        row.querySelector('.row-pointer')?.setAttribute('aria-pressed','true');
+        if(table.classList.contains('tenpu-grid'))row.classList.add('attachment-selected');
+        setActiveRow(row);   // ▶も行選択した行へ移す
+    }
+    /* 【VB版準拠】▶（現在行マーカー＝CurrentRow）は row-active、行選択（グレー＝SelectedRows）は selected で表す。
+     *   ▶はグリッドごとに1つ（範囲は行の属するテーブルに限定し、別グリッドの▶は消さない）。表示だけに使い、
+     *   行削除（attachment-selected）・登録時の位置保存（cell-selected）等は従来どおり。 */
+    function setActiveRow(row) {
+        const table=row?.closest('table');
+        if(!table)return;
+        table.querySelectorAll('tbody tr.row-active').forEach(r=>{if(r!==row)r.classList.remove('row-active');});
+        row.classList.add('row-active');
+        updateTabStops(table);
+    }
+    /* Tab停止（roving tabindex）：グリッドごとに現在行（▶の行）の▶列セル1つだけ tabindex=0。
+     *   行・他のセル・入力欄・プルダウン・チェックボックス・リンク・ボタンは -1（キー操作で移動する）。 */
+    function updateTabStops(table){
+        if(!table)return;
+        const rows=Array.from(table.tBodies[0]?.rows||[]).filter(r=>r.querySelector(':scope > td.row-pointer')&&!r.hidden&&r.style.display!=='none');
+        const current=rows.find(r=>r.classList.contains('row-active'))||rows[0]||null;
+        rows.forEach(r=>{
+            r.tabIndex=-1;
+            Array.from(r.cells).forEach(c=>{c.tabIndex=(r===current&&c.classList.contains('row-pointer'))?0:-1;});
+            r.querySelectorAll('input:not([type=hidden]),select,textarea,a,button').forEach(el=>{el.tabIndex=-1;});
+        });
+    }
+    /* 【VB版準拠】データ読込直後は先頭行が CurrentRow のため、▶が無いグリッドは先頭データ行に▶だけを付ける（行選択は付けない） */
+    document.querySelectorAll('.period-pane table').forEach(table=>{
+        const rows=Array.from(table.tBodies[0]?.rows||[]).filter(r=>r.querySelector(':scope > td.row-pointer')&&!r.hidden&&r.style.display!=='none');
+        if(rows.length&&!rows.some(r=>r.classList.contains('row-active')))rows[0].classList.add('row-active');
+    });
+    // [共通化] 種別A（選択のみ）の機器情報・添付資料グリッド。▶列クリック＝行選択、データセルクリック＝セル単体選択（行選択とは排他）。
+    //   種別B（セル編集）の保守情報・点検情報グリッドは後述の gridCtl で操作する（共通仕様5.2章・C1〜C7）。
+    //   キー操作は他の選択のみグリッドと同じ：
+    //     ▶列：↑↓（Enter）で▶列のまま上下の行、→（Tab）で先頭のデータセル、Enter（行未選択時）で行選択
+    //     データセル：←→↑↓で隣のセル、Enter＝1つ下、Tab／Shift+Tab＝左右（行末・行頭は次行・前行。グリッドの端はブラウザ標準）
+    //     Space：リンクのあるセルはリンクを実行、それ以外は行選択
+    //   Tab停止は updateTabStops（現在行の▶列セル1つだけ）。選択は td.click() で行う。
+    document.querySelectorAll('.period-pane table:not(.tenken-grid):not(.company-grid)').forEach(table=>{
+        const isRow=r=>!!r.querySelector(':scope > td.row-pointer')&&!r.hidden&&r.style.display!=='none';
+        const dataRowsOf=()=>Array.from(table.tBodies[0].rows).filter(isRow);
+        const dataCellsOf=r=>Array.from(r.cells).filter(c=>!c.classList.contains('row-pointer'));
+        function activateCell(cell) {
+            if(cell.classList.contains('row-pointer')) { selectGridRow(cell.parentElement); return; }
+            clearGridRows(table);
+            document.querySelectorAll('.cell-selected').forEach(x=>x.classList.remove('cell-selected'));
+            cell.classList.add('cell-selected');
+            setActiveRow(cell.parentElement);   // ▶はセルを選択した行へ移す（消さない）
+        }
+        const go=t=>{if(!t)return;t.click();t.focus({preventScroll:true});t.scrollIntoView({block:'nearest',inline:'nearest'});};
+        table.addEventListener('click',event=>{
+            const cell=event.target.closest('td'),row=cell?.closest('tr');
+            if(!row||!row.querySelector(':scope > td.row-pointer'))return;
+            activateCell(cell);
+            if(!event.target.closest('a,button,input,select'))cell.focus();
+        },true);
+        table.addEventListener('keydown',event=>{
+            if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing||event.keyCode===229)return;
+            const td=event.target.closest?event.target.closest('tbody td'):null,row=td?td.parentElement:null;
+            if(!td||!row||!isRow(row))return;
+            const all=dataRowsOf(),ri=all.indexOf(row),key=event.key,head=td.classList.contains('row-pointer');
+            if(key===' '||key==='Spacebar'){
+                event.preventDefault();
+                if(event.repeat)return;
+                const link=head?null:td.querySelector('a');
+                if(link){activateCell(td);link.click();return;}
+                selectGridRow(row);
+                row.querySelector(':scope > td.row-pointer').focus({preventScroll:true});
+                return;
+            }
+            if(head){
+                if(key==='Enter'&&!row.classList.contains('selected')){event.preventDefault();td.click();return;}
+                if(key==='ArrowUp'||key==='ArrowDown'||key==='Enter'){
+                    event.preventDefault();
+                    const next=all[ri+(key==='ArrowUp'?-1:1)];
+                    if(next)go(next.querySelector(':scope > td.row-pointer'));
+                    return;
+                }
+                if(key==='ArrowRight'||(key==='Tab'&&!event.shiftKey)){event.preventDefault();go(dataCellsOf(row)[0]);return;}
+                if(key==='ArrowLeft')event.preventDefault();
+                return;
+            }
+            const cells=dataCellsOf(row),j=cells.indexOf(td);
+            let t=null,r;
+            if(key==='ArrowDown'||key==='Enter'){r=all[ri+1];t=r?r.cells[td.cellIndex]:null;}
+            else if(key==='ArrowUp'){r=all[ri-1];t=r?r.cells[td.cellIndex]:null;}
+            else if(key==='ArrowRight')t=cells[j+1]||null;
+            else if(key==='ArrowLeft')t=cells[j-1]||null;
+            else if(key==='Tab'){
+                const d=event.shiftKey?-1:1;
+                t=cells[j+d]||null;
+                if(!t){r=all[ri+d];if(r){const c=dataCellsOf(r);t=d>0?c[0]:c[c.length-1];}}
+                if(!t)return;   // グリッドの端はブラウザ標準のフォーカス移動に任せる
+            }else return;
+            event.preventDefault();
+            if(t)go(t);   // 移動先が無い場合（端の矢印・Enter）は現在セルのまま
+        });
+    });
+    function selectAttachment(row) {
+        selectGridRow(row);
+    }
+    async function deleteSelectedAttachment() {
+        const pane=document.querySelector('.period-pane:not([hidden])');
+        const row=pane?.querySelector('.attachment-selected')||pane?.querySelector('.tenpu-grid td.cell-selected')?.closest('tr');
+        if(!row){await McmNotifications.error('行が選択されていません。');return;}
+        deleteTenpu(row.dataset.attachmentId);
+    }
+    // 保守情報・点検情報のプルダウンは gridCtl の2クリック編集で扱う（[共通化 C1]）。
+    //   プルダウン自体へは Tab で直接入らず、セル（td）を選択の単位にする。
+    document.querySelectorAll('.company-grid select:not(:disabled),.tenken-grid select:not(:disabled)').forEach(select => {
+        select.closest('td').tabIndex = 0; select.tabIndex = -1;
+    });
+    /*
+     * [共通化 B6・B7] 列幅の変更と横スクロール時の列固定（MCM0019U setupColumnResize 準拠）。
+     *   ・列の最小幅は5px（共通仕様5.8章）。画面幅に合わせて最終列を広げる処理は行わない（data-no-fill）。
+     *   ・data-frozen-cols の列数（▶〜VB版の固定列）を固定する。各固定列の left は先行する固定列幅の累積で、
+     *     列幅の変更に合わせて計算し直す。td／th だけを数える :nth-of-type を使い、「（～なし）」の結合セルは固定しない。
+     *   ・キー移動の scrollIntoView で移動先セルが固定列の下に隠れないよう、スクロール枠に scrollPaddingLeft を設定する。
+     */
+    let gridIdSeq = 0;
+    function setupGrids() {
+        document.querySelectorAll('.period-pane:not([hidden]) table').forEach(table => {
+            if (table.dataset.ready) return;
+            table.dataset.ready = '1';
+            if (!table.id) table.id = 'mcm1005uGrid' + (++gridIdSeq);
+            const container = table.parentElement;
+            const heads = Array.from(table.querySelectorAll('thead th'));
+            const group = document.createElement('colgroup');
+            const widths = heads.map(th => Math.max(5, Number(th.dataset.initialWidth) || 40));
+            heads.forEach(th => { th.style.width = ''; });
+            widths.forEach(width => { const col=document.createElement('col');col.style.width=width+'px';group.append(col); });
+            table.prepend(group); table.style.tableLayout='fixed';
+            const frozen = parseInt(table.dataset.frozenCols, 10) || 0;
+            const frozenStyle = document.createElement('style');
+            document.head.appendChild(frozenStyle);
+            const refresh=()=>{
+                table.style.width=widths.reduce((a,b)=>a+b,0)+'px';
+                let css = '', left = 0;
+                for (let i = 0; i < frozen && i < widths.length; i++) {
+                    const n = i + 1, id = '#' + table.id;
+                    css += id + ' tr > th:nth-of-type(' + n + '), ' + id + ' tr > td:not([colspan]):nth-of-type(' + n + ') { position: sticky; left: ' + left + 'px; z-index: 2; }\n';
+                    css += id + ' thead tr > th:nth-of-type(' + n + ') { z-index: 5; }\n';
+                    left += widths[i] || 0;
+                }
+                frozenStyle.textContent = css;
+                if (container) container.style.scrollPaddingLeft = left + 'px';
+            };
+            heads.forEach((th,i)=>{
+                const handle=document.createElement('span');handle.className='col-resizer';th.append(handle);
+                handle.addEventListener('pointerdown',e=>{
+                    e.preventDefault();e.stopPropagation();const x=e.clientX,w=widths[i];handle.setPointerCapture(e.pointerId);document.body.classList.add('col-resizing');
+                    /* 列の最小幅は5px（共通仕様5.8章／VB版 DataGridView の既定 MinimumWidth） */
+                    const move=ev=>{widths[i]=Math.max(5,Math.round(w+ev.clientX-x));group.children[i].style.width=widths[i]+'px';refresh();};
+                    const end=()=>{handle.removeEventListener('pointermove',move);document.body.classList.remove('col-resizing');};
+                    handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end,{once:true});handle.addEventListener('pointercancel',end,{once:true});
+                });
+            });
+            refresh();
+        });
+    }
+    /*
+     * [共通化 B8] 明細行の高さのユーザー手動調整（共通仕様5.8.2章／MCM0019U setupRowResize 準拠）。
+     *   ▶列セルの下端の掴みしろ（.row-resizer）をドラッグして、その行だけ高さを変える（最小3px）。
+     *   掴みしろは MutationObserver で都度付与する。調整結果は保持しない（再表示で初期の高さに戻る）。
+     *   ドラッグ直後の click（▶列の行選択）は1回だけ止める。
+     */
+    (function setupRowResize() {
+        const MIN_HEIGHT = 3;
+        function ensureResizers(root) {
+            root.querySelectorAll('tbody td.row-pointer').forEach(td => {
+                if (td.querySelector('.row-resizer')) return;
+                const grip = document.createElement('span');
+                grip.className = 'row-resizer';
+                grip.setAttribute('aria-hidden', 'true');
+                td.appendChild(grip);
+            });
+        }
+        document.querySelectorAll('.period-pane table').forEach(table => {
+            ensureResizers(table);
+            new MutationObserver(() => ensureResizers(table)).observe(table, { childList: true, subtree: true });
+        });
+        let suppressClick = false;
+        window.addEventListener('click', e => {
+            if (!suppressClick) return;
+            suppressClick = false;
+            e.preventDefault(); e.stopPropagation();
+        }, true);
+        window.addEventListener('mousedown', e => {
+            const grip = e.target.closest ? e.target.closest('.period-pane tbody td.row-pointer .row-resizer') : null;
+            if (!grip || e.button !== 0) return;
+            const tr = grip.closest('tr');
+            if (!tr) return;
+            e.preventDefault(); e.stopPropagation();
+            const startY = e.clientY, startH = tr.getBoundingClientRect().height;
+            document.body.classList.add('row-resizing');
+            suppressClick = true;
+            const onMove = ev => {
+                const h = Math.max(MIN_HEIGHT, Math.round(startH + (ev.clientY - startY)));
+                tr.classList.add('row-resized');
+                tr.style.setProperty('--row-h', h + 'px');
+            };
+            const onUp = () => {
+                document.body.classList.remove('row-resizing');
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                setTimeout(() => { suppressClick = false; }, 0);
+            };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        }, true);
+    })();
+    const uiKey = 'MCM1005U_UI_' + uiId(mainForm.querySelector('[name=tkKeiyakuId]').value);
+    const uiIdMapping = /*[[${uiIdMapping}]]*/ null;
+    function rememberPosition() {
+        const panes = {};
+        document.querySelectorAll('.period-pane').forEach(p => {
+            panes[uiId(p.dataset.kikanId)] = {};
+            p.querySelectorAll('.tenken-scroll,.kikijoho-scroll').forEach(x => {
+                panes[uiId(p.dataset.kikanId)][x.classList.contains('tenken-scroll') ? 'tenken' : 'kiki'] = [x.scrollLeft,x.scrollTop];
+            });
+        });
+        const selected = document.querySelector('.cell-selected input');
+        try { sessionStorage.setItem(uiKey, JSON.stringify({panes, selected: selected ? inputKey(selected) : null})); } catch (_) {}
+    }
+    // #506/#504: 同じ項目のblurと変更クリックで通知を重ねない。
+    // 【共通仕様5.9】入力チェックエラーの入力欄に --color-error-bg（field-error）を付ける。入力し始めたら外す
+    function markFieldError(el) { if (el && el.classList) el.classList.add('field-error'); }
+    document.addEventListener('input', e => { if (e.target && e.target.classList) e.target.classList.remove('field-error'); });
+    let changeDateErrorShowing = false;
+    function changeStartError(value) {
+        value = (value || '').trim();
+        // VB: HenkoButton_Click FWM_0001 {"変更摘要開始日"} / FWM_0006 {"変更摘要開始日", "YYYY/MM/DD"}
+        if (!value) return '変更摘要開始日は必ず入力してください。';
+        const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(value);
+        const date = new Date(0);
+        if (match) { date.setFullYear(Number(match[1]), Number(match[2])-1, Number(match[3])); date.setHours(0,0,0,0); }
+        if (!match || Number(match[1]) < 1 || date.getFullYear() !== Number(match[1]) || date.getMonth()+1 !== Number(match[2]) || date.getDate() !== Number(match[3]))
+            return '変更摘要開始日はYYYY/MM/DDの書式で入力してください。';
+        return null;
+    }
+    async function showChangeStartError(input, error) {
+        if (changeDateErrorShowing) return;
+        changeDateErrorShowing = true;
+        markFieldError(input);
+        try {
+            await McmNotifications.error(error);
+            input.focus({preventScroll: true});
+        } finally { changeDateErrorShowing = false; }
+    }
+    const changeStartServerError = /*[[${changeStartError}]]*/ null;
+    const changeStartServerValue = /*[[${changeStartValue}]]*/ null;
+    if (changeStartServerError) {
+        const input = activePeriod()?.querySelector('.tekiyobiDt');
+        if (input) {
+            input.value = changeStartServerValue || '';
+            document.addEventListener('DOMContentLoaded', () => showChangeStartError(input, changeStartServerError), {once: true});
+        }
+    }
+    function shiftJisByteLength(str) {
+        let bytes = 0;
+        for (let i = 0; i < str.length; i++) {
+            const code = str.charCodeAt(i);
+            if (code >= 0xD800 && code <= 0xDBFF && i + 1 < str.length) {
+                const low = str.charCodeAt(i + 1);
+                if (low >= 0xDC00 && low <= 0xDFFF) { bytes += 2; i++; continue; }
+            }
+            if ((code >= 0x00 && code <= 0x7F && code !== 0x0A) || (code >= 0xFF61 && code <= 0xFF9F)) {
+                bytes += 1;
+            } else if (code === 0x0A) {
+                bytes += (i > 0 && str.charCodeAt(i - 1) === 0x0D) ? 1 : 2;
+            } else {
+                bytes += 2;
+            }
+        }
+        return bytes;
+    }
+    // 項目単独の形式チェック。月数との整合性など複数項目の業務チェックは登録時に行う。
+    function fieldError(input) {
+        if (input.matches('.tekiyobiDt')) return changeStartError(input.value);
+        if (input.hasAttribute('data-money')) {
+            if (rawMoney(input.value) === null) {
+                return (input.dataset.label || '金額') + 'は数値で入力してください。';
+            }
+            return null;
+        }
+        if (input.name === 'keiyakujikantai') {
+            const value = input.value.trim();
+            if (!value) return null; // VB Required=False
+            if (!Number.isFinite(Number(value)) || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value))
+                return '保守契約時間帯は数値で入力してください。';
+            if (Number(value) < 0) return '保守契約時間帯は0より大きい値を入力してください。';
+            if (Number(value) > 24) return '保守契約時間帯は24より小さい値を入力してください。';
+        }
+        if (['tenkenkaisus','siharaiKaisu'].includes(input.name)) {
+            const value = input.value.trim();
+            if (value === '') return null;
+            if (!/^\d{1,2}$/.test(value) || Number(value) > 12)
+                return (input.name === 'tenkenkaisus' ? '点検' : '支払') + '回数は0～12の整数で入力してください。';
+        }
+        if (input.matches('[name$=Dt],[name=kaisiDts],[name=syuryoDts],.tekiyobiDt')) {
+            const value = input.value.trim().replaceAll('-', '/');
+            if (!value && !['kaisiDts','syuryoDts'].includes(input.name) && !input.matches('.tekiyobiDt')) return null;
+            const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(value);
+            const date = new Date(0);
+            if (match) { date.setFullYear(Number(match[1]), Number(match[2])-1, Number(match[3])); date.setHours(0,0,0,0); }
+            if (!match || Number(match[1]) < 1 || date.getFullYear() !== Number(match[1]) || date.getMonth()+1 !== Number(match[2]) || date.getDate() !== Number(match[3]))
+                return '日付が正しくありません。実在する日付をyyyy/MM/dd形式で入力してください。';
+        }
+        /* 桁数：maxlength は共通処理（mcm-maxlength.js）が入力を止めないよう data-mcm-maxlen へ移すため、両方を見る */
+        const maxLen = input.maxLength > 0 ? input.maxLength : parseInt(input.getAttribute('data-mcm-maxlen') || '0', 10);
+        if (maxLen > 0 && shiftJisByteLength(input.value) > maxLen) {
+            const label = input.dataset.label || input.getAttribute('aria-label') || '入力内容';
+            return label + 'は' + maxLen + '桁以下で入力してください。';
+        }
+        return null;
+    }
+    mainForm.querySelectorAll('input[type=text],textarea').forEach(input => {
+        if (input.readOnly || input.disabled) return;
+        let previous = input.value;
+        input.addEventListener('focus', () => previous = input.value);
+        input.addEventListener('blur', async event => {
+            // 【VB準拠】TekiyobiTextBox は Required=False・Immediate=True・ValidateKey=Nothing のため
+            //   フォーカスアウト時の必須・書式チェックは行わない。チェックは「変更」押下時のみ（launchMcm1006u）。
+            if (input.matches('.tekiyobiDt')) return;
+            // [共通化 C4] グリッドの選択中セルの待機状態（未編集）でのフォーカスアウトは値が変わらないためチェックしない
+            if (input.__mcmArmedOnly) return;
+            if (input.value === previous) {
+                if (input.hasAttribute('data-money')) formatMoney(input);
+                recalcDirty();
+                return;
+            }
+            const error = fieldError(input);
+            if (error) {
+                input.value = previous;
+                if (input.hasAttribute('data-money')) formatMoney(input);
+                recalcDirty();
+                McmNotifications.error(error);
+                return;
+            }
+            if (input.hasAttribute('data-money')) formatMoney(input);
+            recalcDirty();
+        });
+    });
+    // [VB準拠 1367] 表示専用欄・各一覧の省略文字セルに title を付与し、全文を確認できるようにする。
+    document.querySelectorAll('.keiyaku-header .readonly-field, .period-audit .readonly-field').forEach(el => {
+        const text = (el.textContent || '').trim();
+        if (text && !el.title) el.title = text;
+    });
+    document.querySelectorAll('.kikijoho-grid tbody td:not(.row-pointer), .company-grid tbody td:not(.row-pointer), .tenken-grid tbody td:not(.row-pointer), .tenpu-grid tbody td:not(.row-pointer)').forEach(td => {
+        if (td.hasAttribute('colspan') || td.querySelector('input, select, textarea, button')) return;
+        const link = td.querySelector('a');
+        const target = link || td;
+        const text = (target.textContent || '').trim();
+        if (text && !target.title) target.title = text;
+    });
+    const editCells = [];
+    document.querySelectorAll('.tenken-grid tbody td').forEach(cell => {
+        const input = cell.querySelector('input[type=text],input[type=checkbox]');
+        if (!input || input.readOnly || input.disabled) return;
+        input.dataset.gridEditable = 'true';
+        editCells.push(cell); cell.tabIndex = 0; input.tabIndex = -1;
+        if (input.type !== 'checkbox') input.readOnly = true;
+    });
+    /*
+     * ===== [共通化 C1〜C5・C7] 種別B（セル編集）グリッド：保守情報・点検情報（MCM0019U twoClickEdit 準拠） =====
+     * - 1クリック目：セル選択／2クリック目：編集開始（プルダウンは一覧を開く）。参照のみのセルもクリック・キー移動で選択できる。
+     * - Tab / Shift+Tab : 右／左のセルへ（行末・行頭では次行の先頭／前行の末尾へ）。グリッドの端はブラウザ標準のフォーカス移動
+     * - 矢印キー        : 押下方向のセルへ（テキスト編集中は確定して移動、プルダウン編集中はブラウザ標準）
+     * - Enter           : 1つ下のセルへ（編集開始ではない）。下にセルが無ければ現在セルを選択状態のまま
+     * - F2              : 編集開始（値を残しキャレットを末尾へ。プルダウンは一覧を開く）
+     * - Esc             : 編集前の値に戻して選択状態へ
+     * - 文字キー・IME・貼り付け : 選択中のテキストセルを上書きして編集開始（共通仕様5.2.2章の待機状態。入力はブラウザ／IMEに任せる）
+     * - Space           : チェックボックスセルの ON/OFF（キーリピートは無視）
+     * - ▶列で行選択後   : ↑↓・Enter で▶列のまま上下の行へ、→・Tab で同じ行の先頭のデータセルへ、←は何もしない
+     * - 行選択とセル選択は同時に表示しない（C7）。
+     * 入力チェック（フォーカスアウト時の fieldError、登録時のチェック）・変更有無の判定は従来の処理をそのまま使う。
+     * 待機状態（未編集）の入力欄はフォーカスアウトしても値は変わらないため、フォーカスアウト時のチェックは行わない（__mcmArmedOnly）。
+     */
+    const gridCtl = (() => {
+        const GRID_SEL = '.tenken-grid,.company-grid';
+        let selTd = null, editing = null, armed = null, armStarting = false;
+        const gridOf = el => (el && el.closest ? el.closest(GRID_SEL) : null);
+        const isDataRow = tr => !!(tr && tr.parentElement && tr.parentElement.tagName === 'TBODY' && tr.querySelector(':scope > td.row-pointer'));
+        const isVisibleRow = tr => isDataRow(tr) && !tr.hidden && tr.style.display !== 'none' && !tr.closest('[hidden]');
+        const isNavTd = td => !!(td && td.tagName === 'TD' && !td.classList.contains('row-pointer') && isVisibleRow(td.parentElement) && gridOf(td));
+        const textInputOf = td => (td ? td.querySelector('input[type=text][data-grid-editable]') : null);
+        const checkboxOf = td => (td ? td.querySelector('input[type=checkbox]') : null);
+        const selectOf = td => (td ? td.querySelector('select:not(:disabled)') : null);
+        const dialogOpen = () => !!document.querySelector('dialog[open]');
+        const focusEl = el => { try { el.focus({ preventScroll: true }); } catch (_) { } };
+        /* 待機状態：選択中のテキスト入力欄は readonly を外してフォーカスし、IME を1文字目から効かせる */
+        function disarm() {
+            /* 未編集のまま待機を解除した入力欄は __mcmArmedOnly を残す（この後のフォーカスアウトでチェックしない） */
+            if (armed && armed !== editing && !armStarting) armed.readOnly = true;
+            armed = null;
+        }
+        function arm(td) {
+            disarm();
+            const input = textInputOf(td);
+            if (!input || input.disabled) return null;
+            input.__mcmArmedOnly = true;
+            input.readOnly = false;
+            armed = input;
+            return input;
+        }
+        /* 編集を確定する。blur=false はフォーカスを動かさない（グリッド端の Tab をブラウザ標準に任せる場合など） */
+        function stopEdit(blur = true) {
+            const el = editing;
+            if (!el) return;
+            editing = null;
+            const etd = el.closest('td');
+            if (etd) {
+                etd.classList.remove('editing');
+                /* 確定後は選択状態に戻す（登録時の選択セル保持 rememberPosition は .cell-selected を参照する） */
+                if (etd === selTd) etd.classList.add('cell-selected');
+            }
+            if (el.tagName === 'INPUT') {
+                el.__mcmArmedOnly = false;
+                if (blur) { try { el.blur(); } catch (_) { } }   // 従来のフォーカスアウト時の入力チェックを通す
+                el.readOnly = true;
+            } else if (blur) { try { el.blur(); } catch (_) { } }
+            try { const s = window.getSelection(); if (s) s.removeAllRanges(); } catch (_) { }
+        }
+        function clearSel() {
+            document.querySelectorAll('.tenken-grid td.cell-selected,.company-grid td.cell-selected').forEach(td => td.classList.remove('cell-selected'));
+            selTd = null;
+            disarm();
+        }
+        function selectTd(td, opts = {}) {
+            if (!td) return;
+            stopEdit();
+            clearGridRows(td.closest('table'));   // C7：セルを選んだら同じグリッドの行選択を解除する
+            document.querySelectorAll('.cell-selected').forEach(x => x.classList.remove('cell-selected'));
+            disarm();
+            selTd = td;
+            td.classList.add('cell-selected');
+            setActiveRow(td.parentElement);   // ▶はセルを選択した行へ移す（消さない）
+            if (opts.focus === false) return;
+            const input = arm(td);
+            if (!input && !td.hasAttribute('tabindex')) td.tabIndex = -1;
+            focusEl(input || td);
+            if (opts.scroll) { try { td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { } }
+        }
+        /* テキストの編集開始。overwrite=既存の値を消す、caretEnd=値を残しキャレットを末尾（F2）、fromArmed=待機状態から（入力はブラウザ任せ） */
+        function startEdit(td, opts = {}) {
+            const input = textInputOf(td);
+            if (!input) return;
+            input.__editOrigValue = input.value;
+            if (armed !== input) disarm();
+            armed = null;
+            selTd = td;
+            td.classList.remove('cell-selected');
+            td.classList.add('editing');
+            input.__mcmArmedOnly = false;
+            input.readOnly = false;
+            editing = input;
+            if (opts.overwrite) input.value = '';
+            if (opts.fromArmed) return;   // 入力中の文字（IME変換中を含む）はブラウザに任せ、フォーカス・キャレットを触らない
+            focusEl(input);
+            if (opts.caretEnd) { const n = input.value.length; try { input.setSelectionRange(n, n); } catch (_) { } }
+            else { try { input.select(); } catch (_) { } }
+        }
+        /* プルダウンの編集開始（picker=true は一覧を開く） */
+        function startSelect(td, picker) {
+            const select = selectOf(td);
+            if (!select) return;
+            disarm();
+            select.__editOrigValue = select.value;
+            selTd = td;
+            td.classList.remove('cell-selected');
+            td.classList.add('editing');
+            editing = select;
+            focusEl(select);
+            if (picker) { try { select.showPicker(); } catch (_) { } }
+        }
+        function beginOverwriteFromArmed() {
+            if (!armed || !selTd || editing) return false;
+            const input = armed;
+            armStarting = true;
+            try { startEdit(selTd, { overwrite: true, fromArmed: true }); } finally { armStarting = false; }
+            return editing === input;
+        }
+        function moveTo(td) { if (td) selectTd(td, { scroll: true }); }
+        function findVertical(td, dir) {
+            const ci = td.cellIndex;
+            let r = dir > 0 ? td.parentElement.nextElementSibling : td.parentElement.previousElementSibling;
+            while (r) {
+                if (isVisibleRow(r) && isNavTd(r.cells[ci])) return r.cells[ci];
+                r = dir > 0 ? r.nextElementSibling : r.previousElementSibling;
+            }
+            return null;
+        }
+        function findHorizontal(td, dir) {
+            const cells = td.parentElement.cells;
+            for (let j = td.cellIndex + dir; j >= 0 && j < cells.length; j += dir) { if (isNavTd(cells[j])) return cells[j]; }
+            return null;
+        }
+        function findTab(td, dir) {
+            const h = findHorizontal(td, dir);
+            if (h) return h;
+            let r = dir > 0 ? td.parentElement.nextElementSibling : td.parentElement.previousElementSibling;
+            while (r) {
+                if (isVisibleRow(r)) {
+                    const cells = Array.from(r.cells);
+                    if (dir < 0) cells.reverse();
+                    const hit = cells.find(isNavTd);
+                    if (hit) return hit;
+                }
+                r = dir > 0 ? r.nextElementSibling : r.previousElementSibling;
+            }
+            return null;
+        }
+        function findPointer(pointer, dir) {
+            let r = dir > 0 ? pointer.parentElement.nextElementSibling : pointer.parentElement.previousElementSibling;
+            while (r) {
+                if (isVisibleRow(r)) return r.querySelector(':scope > td.row-pointer');
+                r = dir > 0 ? r.nextElementSibling : r.previousElementSibling;
+            }
+            return null;
+        }
+        /* ▶列の行選択（C2・C7）：セル選択を解除して行を選び、▶にフォーカスしてキー操作の起点にする */
+        function selectRow(pointer) {
+            stopEdit(); clearSel();
+            selectGridRow(pointer.parentElement);
+            focusEl(pointer);
+            try { pointer.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { }
+        }
+
+        /* ===== マウス操作（キャプチャで既存のクリック処理より先に判定） ===== */
+        document.addEventListener('mousedown', e => {
+            if (e.button !== 0) return;
+            const t = e.target;
+            if (!t || !t.closest || t.closest('dialog')) return;
+            if (t.closest('.row-resizer,.col-resizer')) return;
+            const grid = gridOf(t);
+            const td = t.closest('td');
+            if (!grid || !td || !grid.tBodies[0] || !grid.tBodies[0].contains(td)) {
+                /* グリッドの外・見出し行：編集を確定し待機状態を解除する（選択表示は残す） */
+                stopEdit(false); disarm();
+                return;
+            }
+            if (td.classList.contains('row-pointer')) { stopEdit(false); clearSel(); return; }   // 行選択は click で行う
+            if (!isNavTd(td)) return;
+            if (editing && td.contains(editing)) return;   // 編集中の入力欄の中の操作はブラウザ標準
+            const again = td === selTd && td.classList.contains('cell-selected');
+            /* C5：チェックボックスのセルは余白のクリックでも選択（ON/OFF はチェックボックス自体のクリック・Space のみ） */
+            if (checkboxOf(td)) { e.preventDefault(); if (!again) selectTd(td); else focusEl(td); return; }
+            if (selectOf(td)) { e.preventDefault(); if (again) startSelect(td, true); else selectTd(td); return; }
+            if (textInputOf(td)) { e.preventDefault(); if (again) startEdit(td); else selectTd(td); return; }
+            e.preventDefault(); selectTd(td);   // 参照のみのセル（選択のみ）
+        }, true);
+        document.addEventListener('click', e => {
+            const pointer = e.target && e.target.closest ? e.target.closest('td.row-pointer') : null;
+            if (!pointer || !gridOf(pointer) || !isVisibleRow(pointer.parentElement)) return;
+            selectRow(pointer);
+        });
+        /* Tab 等でグリッド外からセルにフォーカスが来た場合はそのセルを選択する。グリッド外へ移ったら編集を確定する */
+        document.addEventListener('focusin', e => {
+            const t = e.target;
+            if (!t || !t.closest || t.closest('dialog')) return;
+            const td = t.closest('td');
+            if (editing && !(td && td.contains(editing))) stopEdit(false);
+            if (armed && t !== armed) disarm();
+            if (td && td !== selTd && isNavTd(td) && (t === td || t === textInputOf(td))) selectTd(td);
+        });
+        /* 待機中の入力欄に、キー以外（右クリック貼り付け・ドロップ等）で入力されようとした場合の制御 */
+        document.addEventListener('beforeinput', e => {
+            if (!armed || e.target !== armed || editing) return;
+            const type = e.inputType || '';
+            if (type.indexOf('insert') === 0) {
+                if (!beginOverwriteFromArmed() && e.cancelable) e.preventDefault();
+                return;
+            }
+            if (e.cancelable) e.preventDefault();   // 削除・元に戻す等で待機中の値が変わらないようにする
+        }, true);
+        /* チェックボックスにフォーカスがある場合、ブラウザ標準の Space（keyup 時の切替）で二重に切り替わらないようにする */
+        document.addEventListener('keyup', e => {
+            if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.matches && e.target.matches('.tenken-grid input[type=checkbox],.tenken-grid td,.company-grid td')) e.preventDefault();
+        });
+
+        /* ===== キー操作 ===== */
+        document.addEventListener('keydown', e => {
+            if (dialogOpen()) return;
+            const act = document.activeElement;
+            /* C4：待機状態のテキストセルで入力が始まったら上書きで編集開始（文字入力はブラウザ／IMEに任せる） */
+            if (armed && !editing && act === armed) {
+                if (e.isComposing || e.keyCode === 229) { beginOverwriteFromArmed(); return; }
+                if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                    const ck = String(e.key || '').toLowerCase();
+                    if (ck === 'v') { if (!beginOverwriteFromArmed()) e.preventDefault(); return; }
+                    if (ck === 'x' || ck === 'z' || ck === 'y') { e.preventDefault(); return; }
+                    return;
+                }
+                /* Backspace/Delete は従来どおり選択中は何もしない（待機状態で値が消えないようにする） */
+                if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); return; }
+                if (!e.altKey && typeof e.key === 'string' && e.key.length === 1) {
+                    if (!beginOverwriteFromArmed()) e.preventDefault();
+                    return;
+                }
+            }
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.ctrlKey || e.metaKey) return;
+            const key = e.key;
+
+            /* C2：▶列（行選択）にフォーカスがある状態 */
+            if (act && act.matches && act.matches('td.row-pointer') && gridOf(act) && isVisibleRow(act.parentElement)) {
+                if (e.altKey) return;
+                const rowSelected = act.parentElement.classList.contains('selected');
+                if (key === ' ' || (key === 'Enter' && !rowSelected)) { e.preventDefault(); selectRow(act); return; }
+                if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'Enter') {
+                    e.preventDefault();
+                    const next = findPointer(act, key === 'ArrowUp' ? -1 : 1);
+                    if (next) selectRow(next);
+                    return;
+                }
+                if (!rowSelected && key === 'Tab') return;   // 行未選択の▶を Tab で通過する場合はブラウザ標準
+                if (key === 'ArrowRight' || (key === 'Tab' && !e.shiftKey)) {
+                    e.preventDefault();
+                    moveTo(findHorizontal(act, 1));
+                    return;
+                }
+                if (key === 'ArrowLeft' || key === 'Tab') { e.preventDefault(); return; }
+                return;
+            }
+
+            if (editing) {
+                const etd = editing.closest('td');
+                const isSelect = editing.tagName === 'SELECT';
+                if (key === 'Escape') {
+                    e.preventDefault();
+                    if (editing.__editOrigValue !== undefined) editing.value = editing.__editOrigValue;   // 編集前の値へ戻す
+                    selectTd(etd);
+                    return;
+                }
+                if (e.altKey) return;
+                /* 【VB版準拠】編集中のプルダウンの Space は何もしない（ブラウザ既定の「一覧を開く」を止める） */
+                if (isSelect && key === ' ') { e.preventDefault(); return; }
+                /* プルダウン編集中の上下キーはブラウザ標準（値の切替）。
+                   【VB版準拠】←→キーは選択肢を切り替えず、選んだ内容を確定して左右のセルへ移動する（下の移動処理へ進む） */
+                if (isSelect && (key === 'ArrowUp' || key === 'ArrowDown')) return;
+                /* 編集中の左右矢印キー：キャレットが文字の端にある時だけ隣のセルへ移動する（共通仕様5.4.1章）。
+                   それ以外はブラウザ標準のキャレット移動に任せる。Shift＋左右は文字の範囲選択に使う */
+                if (key === 'ArrowRight' || key === 'ArrowLeft') {
+                    if (e.shiftKey) return;
+                    var caretS = null, caretE = null;
+                    try { caretS = editing.selectionStart; caretE = editing.selectionEnd; } catch (ev) { }
+                    if (typeof caretS === 'number' && typeof caretE === 'number') {
+                        if (caretS !== caretE) return;
+                        if (key === 'ArrowRight' && caretE < String(editing.value || '').length) return;
+                        if (key === 'ArrowLeft' && caretS > 0) return;
+                    }
+                }
+                let target = null;
+                if (key === 'Enter' || key === 'ArrowDown') target = findVertical(etd, 1);
+                else if (key === 'ArrowUp') target = findVertical(etd, -1);
+                else if (key === 'ArrowRight') target = findHorizontal(etd, 1);
+                else if (key === 'ArrowLeft') target = findHorizontal(etd, -1);
+                else if (key === 'Tab') target = findTab(etd, e.shiftKey ? -1 : 1);
+                else return;
+                if (!target) {
+                    if (key === 'Tab') {   // グリッド端の Tab は確定してブラウザ標準のフォーカス移動に任せる
+                        stopEdit(false);
+                        selTd = etd; etd.classList.add('cell-selected');
+                        return;
+                    }
+                    e.preventDefault();
+                    selectTd(etd);   // 移動先が無い場合は確定して現在セルを選択状態のままにする
+                    return;
+                }
+                e.preventDefault();
+                moveTo(target);   // 移動元の編集内容を確定してから移動する
+                return;
+            }
+
+            if (!selTd || !selTd.isConnected || !selTd.classList.contains('cell-selected') || !isNavTd(selTd)) return;
+            const table = selTd.closest('table');
+            if (!(table.contains(act) || act === document.body || !act)) return;
+            if (e.altKey) {
+                if (key === 'ArrowDown' && selectOf(selTd)) { e.preventDefault(); startSelect(selTd, true); }
+                return;
+            }
+            let target = null;
+            if (key === 'ArrowDown' || key === 'Enter') target = findVertical(selTd, 1);
+            else if (key === 'ArrowUp') target = findVertical(selTd, -1);
+            else if (key === 'ArrowRight') target = findHorizontal(selTd, 1);
+            else if (key === 'ArrowLeft') target = findHorizontal(selTd, -1);
+            else if (key === 'Tab') {
+                target = findTab(selTd, e.shiftKey ? -1 : 1);
+                if (!target) return;   // グリッド端はブラウザ標準のフォーカス移動に任せる
+            }
+            if (target) { e.preventDefault(); moveTo(target); return; }
+            if (key === 'Enter' || key.indexOf('Arrow') === 0) { e.preventDefault(); return; }
+            /* C5：チェックボックスセルは Space で ON/OFF */
+            const chk = checkboxOf(selTd);
+            if (chk) {
+                if (key === ' ' || e.code === 'Space') {
+                    e.preventDefault();
+                    if (chk.disabled || e.repeat) return;
+                    chk.checked = !chk.checked;
+                    chk.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                return;
+            }
+            if (key === 'F2') {
+                if (textInputOf(selTd)) { e.preventDefault(); startEdit(selTd, { caretEnd: true }); return; }
+                if (selectOf(selTd)) { e.preventDefault(); startSelect(selTd, true); return; }
+                return;
+            }
+            /* 【VB版準拠】選択状態のプルダウンセルの Space は、一覧を開かずに編集を開始する（キーの自動リピート時は何もしない。
+               無効なプルダウンは selectOf が返さない） */
+            if (key === ' ' && selectOf(selTd)) { e.preventDefault(); if (!e.repeat) startSelect(selTd, false); return; }
+            if (key === ' ') e.preventDefault();   // 参照のみ・プルダウンのセルで画面がスクロールしないようにする
+        });
+        return { select: selectTd };
+    })();
+    // [VB準拠 1353] 契約ヘッダー・下部ボタン・更新内容の Tab 移動順を VB TabIndex 順に合わせる（gridCtl より後に登録）。
+    (() => {
+        const isTabTarget = el => el && !el.disabled && el.offsetParent !== null && el.tabIndex >= 0;
+        const focusableIn = root => Array.from(root ? root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]') : [])
+            .filter(el => el.offsetParent !== null && !el.closest('[hidden]') && el.tabIndex >= 0);
+        const headerOrder = () => [
+            '#keiyakuNo', '#packFlg', '#packkeiyakunaiyo',
+            '#shokaiKeiyakuDt', '#keiyakuDt', '#jidokosinFlg',
+            '#kaiyakuDt', '#keiyakumanryoDt', '#entyokeiyakumanryoDt',
+            'textarea[name=biko]'
+        ].map(sel => mainForm.querySelector(sel)).filter(isTabTarget);
+        const footerOrder = () => [
+            '#saveBtn', '#reportBtn', '#sinseiBtn',
+            'button[form=releaseLockForm]', 'textarea[name=kosinnaiyo]'
+        ].map(sel => mainForm.querySelector(sel)).filter(isTabTarget);
+        const activeTabEl = () => document.querySelector('#kikanTabs .kikan-tab.active');
+        document.addEventListener('keydown', e => {
+            if (e.defaultPrevented || e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+            const t = e.target;
+            if (!mainForm.contains(t)) return;
+            const activeTab = activeTabEl();
+            const hList = headerOrder();
+            const hIdx = hList.indexOf(t);
+            if (hIdx >= 0) {
+                if (e.shiftKey) {
+                    if (hIdx > 0) { e.preventDefault(); hList[hIdx - 1].focus(); }
+                } else {
+                    if (hIdx < hList.length - 1) { e.preventDefault(); hList[hIdx + 1].focus(); }
+                    else if (activeTab) { e.preventDefault(); activeTab.focus(); }
+                }
+                return;
+            }
+            if (t === activeTab && e.shiftKey && hList.length) {
+                e.preventDefault(); hList[hList.length - 1].focus(); return;
+            }
+            const fList = footerOrder();
+            const fIdx = fList.indexOf(t);
+            if (fIdx >= 0) {
+                if (e.shiftKey) {
+                    if (fIdx > 0) { e.preventDefault(); fList[fIdx - 1].focus(); }
+                    else {
+                        const paneItems = focusableIn(activePeriod());
+                        if (paneItems.length) { e.preventDefault(); paneItems[paneItems.length - 1].focus(); }
+                        else if (activeTab) { e.preventDefault(); activeTab.focus(); }
+                    }
+                } else if (fIdx < fList.length - 1) {
+                    e.preventDefault(); fList[fIdx + 1].focus();
+                } else if (hList.length) {
+                    e.preventDefault(); hList[0].focus();
+                } else if (activeTab) {
+                    e.preventDefault(); activeTab.focus();
+                }
+                return;
+            }
+            const pane = activePeriod();
+            if (pane && pane.contains(t) && !e.shiftKey && fList.length) {
+                const paneItems = focusableIn(pane);
+                if (paneItems.length && t === paneItems[paneItems.length - 1]) {
+                    e.preventDefault(); fList[0].focus();
+                }
+            }
+        });
+    })();
+    document.querySelectorAll('.period-pane table').forEach(updateTabStops);   // Tab停止を現在行の▶列セル1つだけにする
+    try {
+        const restoreKey = uiIdMapping ? 'MCM1005U_UI_' + uiId(uiIdMapping.contract) : uiKey;
+        const saved = JSON.parse(sessionStorage.getItem(restoreKey) || 'null');sessionStorage.removeItem(restoreKey);
+        if (saved && uiIdMapping) {
+            saved.panes = Object.fromEntries(Object.entries(saved.panes || {}).map(([id,pos]) => [uiIdMapping.periods[id] || id,pos]));
+            if (saved.selected) {
+                const parts = saved.selected.split(':');
+                const oldRow = parts[1], newRow = uiIdMapping.inspections[oldRow] || oldRow;
+                parts[0] = uiIdMapping.periods[parts[0]] || parts[0]; parts[1] = newRow;
+                if (parts[2].startsWith('tenkenTsuki_' + oldRow + '_')) parts[2] = 'tenkenTsuki_' + newRow + parts[2].slice(('tenkenTsuki_' + oldRow).length);
+                if (parts[2] === 'yakantaioumu_' + oldRow) parts[2] = 'yakantaioumu_' + newRow;
+                saved.selected = parts.join(':');
+            }
+        }
+        if (saved) requestAnimationFrame(()=>{
+            setupGrids();
+            document.querySelectorAll('.period-pane').forEach(p=>p.querySelectorAll('.tenken-scroll,.kikijoho-scroll').forEach(x=>{
+                const pos=saved.panes?.[uiId(p.dataset.kikanId)]?.[x.classList.contains('tenken-scroll')?'tenken':'kiki'];
+                if(pos){x.scrollLeft=pos[0];x.scrollTop=pos[1];}
+            }));
+            const cell=editCells.find(c=>inputKey(c.querySelector('input'))===saved.selected);
+            if(cell)gridCtl.select(cell,{focus:false});   // [共通化] キー操作の起点にする（フォーカスは移さない）
+        });
+    } catch (_) {}
+    requestAnimationFrame(setupGrids);
+
+    // ── 登録確認 ──
+    // 【変換元】DisplaySaveConfirm() → UpdateButton_Click
+    // ファイル追加ボタン押下でファイル選択ダイアログを開く（VB FileUpButton: CPFileDialogButton 相当）
+    function chooseAttachment() {
+        const file = activePeriod()?.querySelector('input[type=file]');
+        if (file && !file.disabled) { file.value = ''; file.click(); }
+    }
+    async function uploadAttachment() {
+        const pane = activePeriod();
+        const file = pane?.querySelector('input[type=file]');
+        if (!file?.files.length) { await McmNotifications.error('添付ファイルを選択してください。'); return; }
+        document.getElementById('attachmentPeriodId').value = pane.dataset.kikanId;
+        document.getElementById('operation').value = 'upload';
+        sendForm(mainForm);
+    }
+    async function downloadContractReport(period) {
+        const url = new URL(/*[[@{/mcm1005u/report}]]*/ '/mcm1005u/report', location.origin);
+        url.searchParams.set('tkKeiyakuId', mainForm.querySelector('[name=tkKeiyakuId]').value);
+        url.searchParams.set('tkKikanId', period);
+        const tabIdVal = mainForm.querySelector('[name=tabId]')?.value;
+        if (tabIdVal) url.searchParams.set('tabId', tabIdVal);
+        const button = document.getElementById('reportBtn');
+        const wasDisabled = button.disabled; button.disabled = true;
+        try {
+            const response = await fetch(url, {cache:'no-store'});
+            if (!response.ok || !response.headers.get('Content-Type')?.includes('application/vnd.ms-excel')) {
+                let message = '契約手続依頼書を出力できませんでした。';
+                try { message = (await response.json()).message || message; } catch (_) {}
+                await McmNotifications.error(message); return;
+            }
+            const objectUrl = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');link.href=objectUrl;link.download='契約手続依頼書.xls';
+            document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
+        } catch (_) { await McmNotifications.error('契約手続依頼書を出力できませんでした。通信状態を確認してください。'); }
+        finally { button.disabled=wasDisabled; }
+    }
+    async function issueReport() {
+        const period = activePeriod()?.dataset.kikanId;
+        if (!period) { await McmNotifications.error('期間が選択されていません。'); return; }
+        if (dirty) await confirmSave('report');
+        else await downloadContractReport(period);
+    }
+    const reportPeriod = /*[[${reportPeriodId}]]*/ null;
+    if (reportPeriod) downloadContractReport(reportPeriod);
+    async function confirmSave(operation = 'save') {
+        // 【変換元】Mcm1005uScreen.vb UpdateButton_Click
+        //   新規登録(SENIMOTO_INSERT)以外で変更がない場合は、各チェック・確認より先に
+        //   CPDataNotChangedException（FWM_0010E「値が変更されていません。」）で中止する。
+        //   機器選定の反映待ち・入力値の復元直後など、表示時の値と比較できない場合はサーバー側の判定に任せる。
+        if (operation === 'save' && mainForm.elements.tkKeiyakuId.value !== '0'
+                && !submittedValues && !selectionPending && !restoredSelectionInputs
+                && fieldSnapshot() === initialFieldSnapshot) {
+            await McmNotifications.error('値が変更されていません。');
+            return;
+        }
+        for (const input of mainForm.querySelectorAll('input[type=text],textarea')) {
+            if (!input.name || input.disabled || input.readOnly && !editCells.some(c=>c.contains(input))) continue;
+            const error = fieldError(input);
+            if (error) { markFieldError(input); await McmNotifications.error(error); return; }
+        }
+        const canUpdate = /*[[${canUpdate}]]*/ true;
+        // VB: 申請・契約書発行は変更がある場合のみ UpdButton()（月チェック）を実行する
+        if (canUpdate && (operation === 'save' || dirty) && !await checkPeriodMonths()) return;
+        if (mainForm.elements.tkKeiyakuId.value === '0' && !await McmNotifications.confirm('新規登録の為、機器個体の契約期限、契約満了日を設定します。\n一次納入日、二次納入日、初回契約日の設定はされていますか？\n登録を実施します。よろしいですか？')) return;
+        if ((operation === 'save' || dirty) && !await McmNotifications.confirm('登録を実施します。よろしいですか？')) return;
+        if (operation === 'sinsei' && !await McmNotifications.confirm('申請を実施します。よろしいですか？')) return;
+        document.getElementById('operation').value = operation;
+        sendForm(mainForm);
+    }
+
+    // ── 申請確認 ──
+    // 【変換元】MSG_0120 確認ダイアログ → SinseiButton_Click
+    async function confirmSinsei() {
+        const kikanId = activePeriod()?.dataset.kikanId;
+        if (!kikanId) {
+            await McmNotifications.error('期間が選択されていません。');
+            return;
+        }
+        await confirmSave('sinsei');
+    }
+
+    // ── MCM1006U 起動（変更ボタン）──
+    // 【変換元】Mcm1005uTabControl.vb HenkoButton_Click
+    async function launchMcm1006u() {
+        if (changeDateErrorShowing) return;
+        const input = activePeriod()?.querySelector('.tekiyobiDt');
+        if (!input) { await McmNotifications.error('期間が選択されていません。'); return; }
+        const tekiyobi = input.value.trim();
+        // VB: 未登録タブの確認（MSG_0118G）は変更摘要開始日のチェックより先に行う。
+        if (selectionPending && !await McmNotifications.confirm('未登録タブのため、変更を行うと現在のタブの情報が変更内容に差し変わります。')) return;
+        const error = changeStartError(tekiyobi);
+        if (error) { await showChangeStartError(input, error); return; }
+        document.getElementById('launchKikanId').value = activePeriod().dataset.kikanId || '';
+        const launchForm = document.getElementById('launchMcm1006uForm');
+        document.getElementById('launchTekiyobi').value = tekiyobi;
+        document.getElementById('launchKikanIndex').value = document.getElementById('selectedKikanIndex').value;
+        // 【VB準拠】HenkoButton_Click：出精値引き（MSG_0119E）・変更摘要開始日の範囲（MSG_0076E）のエラーは
+        //   過去日確認（MSG_0117G）より先に表示する。サーバーで入力チェックだけ行い、エラーがあればここで止める。
+        let check;
+        try {
+            const response = await fetch(launchForm.action + '/check', {
+                method: 'POST', body: new URLSearchParams(new FormData(launchForm)), headers: {'Accept': 'application/json'}, credentials: 'same-origin'
+            });
+            check = response.ok ? await response.json() : null;
+        } catch (error) { check = null; }
+        if (!check || !check.ok) {
+            const message = check?.message || '処理中にエラーが発生しました。再度操作してください。';
+            if (check?.changeStart) await showChangeStartError(input, message);
+            else await McmNotifications.error(message);
+            return;
+        }
+        const parts = tekiyobi.split('/').map(Number);
+        const day = new Date(0); day.setFullYear(parts[0], parts[1]-1, parts[2]); day.setHours(0,0,0,0);
+        const today = new Date(); today.setHours(0,0,0,0);
+        if (day < today && !await McmNotifications.confirm('過去日を指定すると開始日を変更できなくなります。処理を続行してもよろしいですか？')) return;
+        // 【VB準拠】TabHenkoButtonClick → AddFormDisplay(MCM1006U1)：MCM1006U は別ウィンドウ（新規タブ）で開き、
+        //   MCM1005U はそのまま残す。ユーザー操作の直後にタブを開く（ポップアップブロック回避）。
+        const child = window.open('about:blank', 'mcm1006u-' + uiId(mainForm.elements.tkKeiyakuId.value));
+        if (child) {
+            let result;
+            try {
+                const response = await fetch(launchForm.action + '/window', {
+                    // CSRFトークンを通常のフォーム送信と同じく application/x-www-form-urlencoded で送る
+                    method: 'POST', body: new URLSearchParams(new FormData(launchForm)), headers: {'Accept': 'application/json'}, credentials: 'same-origin'
+                });
+                result = response.ok ? await response.json() : null;
+            } catch (error) { result = null; }
+            if (!result || !result.ok) {
+                child.close();
+                const message = result?.message || '処理中にエラーが発生しました。再度操作してください。';
+                if (result?.changeStart) await showChangeStartError(input, message);
+                else await McmNotifications.error(message);
+                return;
+            }
+            child.location.href = contextRoot.replace(/\/$/, '') + result.url;
+            child.focus();
+            return;
+        }
+        // 新規タブを開けない場合（ブラウザー設定でブロック等）は、従来どおり同じタブで遷移する。
+        const edits = {};
+        for (const el of editableFields()) edits[inputKey(el)] = el.type === 'checkbox' ? el.checked : el.value;
+        try { sessionStorage.setItem(selectionInputKey, JSON.stringify(edits)); }
+        catch (error) { await McmNotifications.error('入力を保持できません。ブラウザーの保存設定を確認してください。'); return; }
+        sendForm(launchForm);
+    }
+    const contextRoot = /*[[@{/}]]*/ '/';
+    /**
+     * 別ウィンドウの MCM1006U で「摘要」したときに呼ばれる（mcm1006u/child-complete.html から）。
+     * 【変換元】Mcm1005uScreen.vb CalledFromAddForm / CalledFromForwardScreen：選定結果で期間タブを追加・更新する。
+     * 未登録の入力は画面を再表示した後に復元する（VB は画面を残したまま反映するため入力は消えない）。
+     */
+    window.mcm1005uReceiveSelection = function (url) {
+        const edits = {};
+        for (const el of editableFields()) edits[inputKey(el)] = el.type === 'checkbox' ? el.checked : el.value;
+        try { sessionStorage.setItem(selectionInputKey, JSON.stringify(edits)); } catch (_) {}
+        rememberPosition();
+        window.mcm1005uSaveSort?.();   // [共通化 B5] 機器選定の反映で自画面を再表示する前に並び替え状態を保存する
+        dirty = false;
+        if (window.McmCommon && window.McmCommon.markLeaving) window.McmCommon.markLeaving();
+        window.location.href = url;
+        window.focus();
+    };
+
+    // ── 添付ファイル削除 ──
+    // 【変換元】FileDelButton_Click
+    async function deleteTenpu(tkTenpuId) {
+        const row = activePeriod()?.querySelector('.attachment-selected');
+        if (!row || uiId(row.dataset.attachmentId) !== uiId(tkTenpuId)) {
+            await McmNotifications.error('行が選択されていません。'); return;
+        }
+        const state = row.querySelector('[name=tenpuShoninjotais]')?.value;
+        // VB FileDelButton_Click: MSG_0106Eは削除確認より先に判定する。
+        if (['1', '2', '3'].includes(state)) {
+            await McmNotifications.error('承認済みのファイルの為、削除できません。'); return;
+        }
+        // FWM_0013G（1005U個別の呼出文言。共通定義は変更しない）。
+        if (!await McmNotifications.confirm('行を削除します。よろしいですか？')) return;
+        const idx = document.getElementById('selectedKikanIndex').value;
+        document.getElementById('deleteTenpuId').value = tkTenpuId;
+        document.getElementById('deleteTenpuKikanIndex').value = idx;
+        let id = mainForm.querySelector('[name=attachmentDeleteId]');
+        if (!id) { id=document.createElement('input');id.type='hidden';id.name='attachmentDeleteId';mainForm.appendChild(id); }
+        id.value=tkTenpuId;
+        mainForm.elements.attachmentPeriodId.value=activePeriod().dataset.kikanId;
+        mainForm.elements.operation.value='deleteAttachment';sendForm(mainForm);
+    }
+    </script>
+
+</main>
+</body>
+</html>

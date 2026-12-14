@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<!--
+  【変換元】Mcm3001uScreen.Designer.vb / Mcm3001uScreen.vb
+  MCM3001U — 承認申請一覧
+  【デザイン参照】MCM2008U / MCM1011U（紫帯ヘッダー / data-grid / カスタムダイアログ）
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="_csrf"        th:content="${_csrf != null} ? ${_csrf.token}      : ''"/>
+    <meta name="_csrf_header" th:content="${_csrf != null} ? ${_csrf.headerName} : ''"/>
+    <title>承認申請一覧（MCM3001U）</title>
+    <link rel="stylesheet" th:href="@{/css/common.css}"/>
+    <style>
+        /* ===== 共通レイアウト (MCM2008U 準拠) ===== */
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { height: 100%; }
+        /* 画面全体を縦フレックスにし、グリッドのみスクロール・上下は常時表示 */
+        body {
+            margin: 0; padding: 8px;
+            font-family: initial; font-size: 12px; background: #fff;
+            display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden;
+        }
+        button, .btn, .btn-close { cursor: pointer; -webkit-user-select: none; user-select: none; }
+
+        /* メニュー・MCM0015U/MCM0017Uと同じ帯の高さ・タイトル書体・余白 */
+        /* [共通化 A1] 画面見出し帯（共通仕様1.1章／MCM0016U・MCM0017U・MCM0019U準拠）：縦幅30px */
+        .header {
+            display: flex; align-items: center; justify-content: space-between;
+            background-color: #453f78; color: #fff;
+            height: 30px; min-height: 0; padding: 0 10px; box-sizing: border-box;
+        }
+        /* [共通化 A2] 画面名を帯の中央に置く：左右の領域を同じ幅にし、右側に表示項目が増えても画面名が左に寄らないようにする */
+        .header .header-left, .header .header-right { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+        .header .header-right { justify-content: flex-end; }
+        .header .header-center { flex: 0 0 auto; text-align: center; }
+        .header .header-center h1 {
+            margin: 0; font-size: 15px; font-weight: bold; color: #fff;
+            letter-spacing: 2px; line-height: 22.5px;
+        }
+        /* [共通化 A3] 機密区分表示（赤文字）・ログインユーザー表示（MCM0001U準拠） */
+        .header .confidential-mark { font-size: 13px; color: #FF0000; margin-right: 20px; white-space: nowrap; }
+        .header .login-user { font-size: 13px; margin-right: 12px; white-space: nowrap; }
+        .btn-close {
+            display: inline-block; padding: 2px 12px; font-size: 12px; color: #000;
+            background-color: #fff; border: 1px solid #adadad;
+            border-radius: 2px; box-shadow: inset 0 1px 0 #fff; line-height: 1.6; text-decoration: none;
+        }
+        .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+        .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+        /* [共通化 A4] 見出し帯内の「閉じる」ボタン。ウィンドウ幅を狭めても文字が縦に折り返さないようにする */
+        .header .btn-close { padding: 0 18px; line-height: 20px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+        .header .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+        .header .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+
+        /* 検索エリア（現行 Mcm3001uScreen 準拠の2列レイアウト） */
+        .search-area {
+            position: relative;
+            padding: 5px 10px 6px;
+            border-bottom: 1px solid #ccc;
+            background: #f7f7f7;
+        }
+        /*
+          現行の絶対座標を列幅に反映:
+            左ラベル x=17〜, 左入力 x=90, 右ラベル x=286, 右入力 x=421
+            → 列: [左ラベル][左入力域][右ラベル][右入力域]
+        */
+        .search-grid {
+            display: grid;
+            /* 左ラベル / 左入力域 / 右ラベル / 右入力域。左入力域はチェック群が入るため max-content で伸縮 */
+            grid-template-columns: 72px max-content max-content auto;
+            row-gap: 3px;
+            column-gap: 10px;
+            align-items: center;
+            width: fit-content;
+        }
+        .search-grid .s-label,
+        .search-grid .s-label2 { white-space: nowrap; font-size: 12px; }
+        .search-grid .s-field,
+        .search-grid .s-field2 { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .search-area input[type="text"] {
+            height: 19px; border: 1px solid #aaa; padding: 0 4px; font-size: 12px; border-radius: 2px;
+        }
+        .search-area input[type="text"]:focus { outline: 1px solid #7eb4ea; border-color: #7eb4ea; }
+        .input-sm  { width: 83px; }
+        .input-md  { width: 160px; }
+        .input-lg  { width: 220px; }
+        .input-xl  { width: 225px; }
+        /* 検索ボタン: エリア右上に固定 */
+        /* 検索エリアの下端(承認状態の行)に合わせて右側に配置する */
+        .search-btn-top { position: absolute; bottom: 6px; right: 10px; }
+        /* チェック・ラジオ群: ラベルが縦書き（折り返し）にならないよう nowrap を強制 */
+        .chk-group { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+        .chk-group label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; white-space: nowrap; }
+        .radio-group { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+        .radio-group label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; white-space: nowrap; }
+
+        /* 上下の固定領域は縮小させない */
+        .header { flex: 0 0 auto; }
+        .search-area { flex: 0 0 auto; }
+        .footer-area { flex: 0 0 auto; }
+
+        /* 一覧フォーム: 残り高さを占有し、内部の見出し=固定/グリッド=伸縮 */
+        /* 申請グリッドの枠は件数（検索結果）に関係なく固定する。グリッド高さ＝画面高さ − 他の領域の合計。はみ出した行は枠の中でスクロールする。
+           #actionForm の高さも「ラベル行＋枠」で固定し、読み込み中も下部エリア（添付・ボタン）の位置が変わらないようにする */
+        body.mcm3001u-screen { --mcm-grid-h: max(90px, calc(100vh - 348px)); --mcm-cap-h: 22px; }
+        @supports (height: 100dvh) { body.mcm3001u-screen { --mcm-grid-h: max(90px, calc(100dvh - 348px)); } }
+        .list-form {
+            flex: none;
+            display: flex; flex-direction: column;
+            min-height: 0;
+            height: calc(var(--mcm-grid-h) + var(--mcm-cap-h));
+        }
+        /* 読み込み中（#actionForm がまだ届いていない間）も同じ高さの空き領域を確保し、下部エリアが上に表示されないようにする */
+        body.mcm3001u-screen:not(:has(#actionForm))::after {
+            content: ""; display: block; order: 2; flex: none;
+            height: calc(var(--mcm-grid-h) + var(--mcm-cap-h));
+        }
+        /* 下部エリア（添付・ボタン）を HTML の先頭側に出力しているため、表示順は order で指定する（見出し帯→検索条件→一覧→下部） */
+        body.mcm3001u-screen > .header { order: 0; }
+        body.mcm3001u-screen > .search-area { order: 1; }
+        body.mcm3001u-screen > #actionForm { order: 2; }
+        body.mcm3001u-screen > .footer-area { order: 3; }
+
+        /* 一覧見出し << 申請 >> （現行: グリッド直上） */
+        .list-caption {
+            flex: 0 0 auto;
+            display: flex; align-items: center;
+            padding: 3px 8px 2px;
+            height: var(--mcm-cap-h);
+            background: #fff;
+        }
+        .caption-label { font-size: 12px; }
+
+        /* ボタン（Windows標準ボタン風・現行に合わせグレー系） */
+        /* [MCM1003U統一] 承認・差戻しボタンは MCM1003U の .btn と同一の見た目 */
+        .btn-primary, .btn-warning {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 75px; height: 24px; padding: 0 12px;
+            font-size: 12px; font-family: inherit;
+            background-color: #f3f4f6; color: #000; border: 1px solid #9ca3af; border-radius: 4px;
+            transition: background-color 0.15s;
+        }
+        .btn-primary:hover, .btn-warning:hover { background-color: #e5f1fb; border-color: #0078d7; }
+        .btn-primary:active, .btn-warning:active { background-color: #cce4f7; border-color: #005499; }
+        /* [MCM1003U統一] 検索ボタンは MCM1003U の .btn-search と同一の見た目 */
+        .btn-search {
+            display: inline-flex; align-items: center; justify-content: center;
+            height: 23px; min-width: 70px; padding: 0 12px;
+            border: 1px solid #9ca3af; border-radius: 3px;
+            background: #f3f4f6; color: #505050;
+            font: inherit; font-weight: 600; text-decoration: none;
+        }
+        .btn-search:hover { background: #e5f1fb; border-color: #0078d7; }
+        .btn-search:active { background-color: #cce4f7; border-color: #005499; }
+
+        /* グリッド: 残り高さを占有し、内部だけスクロール（下部の添付・ボタンは常時表示） */
+        .grid-wrap {
+            flex: none;
+            height: var(--mcm-grid-h);
+            min-height: 80px;
+            overflow: auto;
+            border-bottom: 1px solid #ccc;
+        }
+        .data-grid {
+            border-collapse: separate; border-spacing: 0;
+            table-layout: fixed; font-size: 12px; white-space: nowrap; width: max-content; min-width: 100%;
+        }
+        .data-grid thead th {
+            position: sticky; top: 0; z-index: 5;
+            background: #eef2f5;
+            border-right: 1px solid #b0bec5; border-bottom: 2px solid #b0bec5;
+            padding: 4px 6px; text-align: left; font-size: 12px;
+        }
+        .data-grid th:first-child, .data-grid td:first-child { border-left: 1px solid #d5dbdb; }
+        .data-grid td {
+            border-right: 1px solid #d5dbdb; border-bottom: 1px solid #d5dbdb;
+            padding: 2px 6px; vertical-align: middle; height: 22px; line-height: 18px;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .data-grid td.col-chk { text-align: center; padding: 0; width: 28px; }
+        .data-grid td.col-chk input[type="checkbox"] { margin: 0; vertical-align: middle; }
+        .data-grid td a { color: #0078d4; text-decoration: none; }
+        .data-grid td a:hover { text-decoration: underline; }
+        /* TK時のみ表示する取引先名列 */
+        .col-torihikisaki { display: none; }
+        /* col 要素に table-cell を当てると列定義が消えて列幅がずれるため、th／td と col を分けて指定する */
+        .show-tk th.col-torihikisaki, .show-tk td.col-torihikisaki { display: table-cell; }
+        .show-tk col.col-torihikisaki { display: table-column; }
+
+        /* 行番号列（VB版 RowNumberDisplay 準拠：先頭に▶マーカー＋1始まりの連番を同一セルに表示。
+           MCM2008U と同じ仕様。▶と番号はグリッド線で分けず同一セル内に配置する） */
+        .data-grid th.col-no, .data-grid td.col-no {
+            width: 42px; padding: 2px 6px 2px 4px; color: #555; background: #f7f9fa;
+            text-align: right; white-space: nowrap;
+        }
+        .data-grid td.col-no .row-marker {
+            display: inline-block; width: 12px; text-align: center; color: #000; font-size: 11px;
+        }
+        .data-grid td.col-no .row-num { display: inline-block; min-width: 16px; text-align: right; }
+
+        /* 添付テーブルの行番号列（▶＋番号を同一セルに。MCM2008U と同じ） */
+        .sub-table th.col-no, .sub-table td.col-no {
+            width: 34px; padding: 2px 4px; color: #555; background: #f2f5f7;
+            text-align: right; white-space: nowrap;
+        }
+        .sub-table td.col-no .row-marker {
+            display: inline-block; width: 12px; text-align: center; color: #000; font-size: 11px;
+        }
+        .sub-table td.col-no .row-num { display: inline-block; min-width: 12px; text-align: right; }
+
+        .sub-table td a { color: #0078d4; text-decoration: none; }
+        .sub-table td a:hover { text-decoration: underline; }
+
+        /* 下部エリア: 左=添付 / 右=ボタン（現行の右下ボタン配置を再現） */
+        .footer-area {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            border-top: 1px solid #ccc;
+            background: #fff;
+            padding: 5px 10px 6px;
+            gap: 10px;
+        }
+        .tenpu-panel { flex: 0 0 auto; }
+        /* 現行の添付グリッド幅 368px を踏襲 */
+        .tenpu-grid-wrap {
+            width: 368px;
+            height: 110px;
+            overflow: auto;
+            border: 1px solid #b0bec5;
+            background: #fff;
+        }
+        .footer-buttons { display: flex; align-items: flex-end; gap: 8px; }
+        .btn-action { min-width: 75px; padding: 0 12px; }
+
+        .sub-table { border-collapse: collapse; font-size: 12px; }
+        .sub-table th, .sub-table td { border: 1px solid #ccc; padding: 2px 6px; }
+        .sub-table th { background: #eef2f5; }
+        /* 添付グリッド: ファイル名のみ（現行はディレクトリ列 Visible=False） */
+        .tenpu-table { width: 346px; table-layout: fixed; }   /* 列幅の合計（▶＋行番号46＋ファイル名300）。JSの実行を待たず初期幅にする */
+        .tenpu-table th, .tenpu-table td {
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        /* ===== 共通仕様5.9 / MCM0010U準拠 グリッド配色・行選択列 =====
+           空き領域・表示専用セル・行選択(tr.selected)の色は common.css の .mcm-grid が管理する。
+           ここでは枠線・行選択列(▶＋行番号, 46px)・入力セルの色のみ定義する。 */
+        .grid-wrap.mcm-grid, .tenpu-grid-wrap.mcm-grid { border: 1px solid #8a8a8a; background: var(--color-grid-empty-bg, #ababab); }
+        /* 入力部品(チェックボックス)を含むセルは白背景。権限等で選択不可(disabled)の場合は表示専用と同じグレー */
+        .mcm-grid .data-grid tbody tr > td:has(input) { background-color: #fff; }
+        .mcm-grid .data-grid tbody tr > td:has(input:disabled) { background-color: var(--color-readonly-bg, #e7e7e7); }
+        /* 行ホバーのハイライトは不要。common.css のホバー色(未定義変数)を打ち消す */
+        .mcm-grid :is(.data-grid,.sub-table) tbody tr:hover:not(.selected) > td:not(.col-no):not(.cell-selected):not(.cell-active):not(:has(input:not(:disabled))) { background-color: var(--color-readonly-bg, #e7e7e7) !important; }
+        .mcm-grid :is(.data-grid,.sub-table) tbody tr:hover:not(.selected) > td:not(.col-no):not(.cell-selected):not(.cell-active):has(input:not(:disabled)) { background-color: #fff !important; }
+        /* 行選択列: 幅46px、▶=左(背景SVG)・行番号=右寄せ */
+        .mcm-grid :is(.data-grid,.sub-table) :is(th,td).col-no {
+            box-sizing: border-box; width: 46px; min-width: 46px; max-width: 46px;
+            padding: 0 8px 0 2px; text-align: right; position: sticky; left: 0;
+        }
+        .mcm-grid .data-grid thead th.col-no { z-index: 6; }
+        .mcm-grid :is(.data-grid,.sub-table) td.col-no {
+            z-index: 1; color: #333; font-size: 11px;
+            background-color: #eef2f5 !important;
+            background-repeat: no-repeat; background-position: 4px center; background-size: 9px 11px;
+        }
+        .mcm-grid :is(.data-grid,.sub-table) td.col-no .row-marker { display: none; }
+        .mcm-grid :is(.data-grid,.sub-table) td.col-no .row-num { min-width: 0; }
+        .mcm-grid :is(.data-grid,.sub-table) tbody tr.selected > td.col-no {
+            background-color: var(--color-grid-selected, #ababab) !important;
+            background-repeat: no-repeat; background-position: 4px center; background-size: 9px 11px;
+        }
+        /* ▶（現在行マーカー＝VB版 CurrentRow）は row-active で表示する。行選択（グレー）の tr.selected とは別クラス */
+        .mcm-grid :is(.data-grid,.sub-table) tbody tr.row-active > td.col-no {
+            background-repeat: no-repeat; background-position: 4px center; background-size: 9px 11px;
+            background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='8'%20height='10'%20viewBox='0%200%208%2010'%3E%3Cpath%20d='M0%200%20L8%205%20L0%2010%20Z'%20fill='%23000'/%3E%3C/svg%3E");
+        }
+
+        /* =====================================================================
+           [共通化] MCM0016U・MCM0017U・MCM0019U の修正の適用（種別A：選択のみグリッド）
+           ===================================================================== */
+        /* [共通化 A5] 帯の外のボタン（検索・差戻し・承認）：共通仕様6.3の標準配色（白系ボタン） */
+        .mcm3001u-screen .search-btn-top,
+        .mcm3001u-screen .footer-buttons .btn-action {
+            display: inline-flex; align-items: center; justify-content: center;
+            height: auto; padding: 2px 16px; font-size: 12px; line-height: 1.3; min-width: 70px;
+            font-family: inherit; font-weight: normal; text-decoration: none;
+            background-color: #fff; color: #000; border: 1px solid #aaa; border-radius: 2px;
+        }
+        .mcm3001u-screen .search-btn-top:hover:not(:disabled),
+        .mcm3001u-screen .footer-buttons .btn-action:hover:not(:disabled) { background-color: #e5f1fb; border-color: #0078d7; }
+        .mcm3001u-screen .search-btn-top:active:not(:disabled),
+        .mcm3001u-screen .footer-buttons .btn-action:active:not(:disabled) { background-color: #cce4f7; border-color: #005499; }
+        .mcm3001u-screen .search-btn-top:disabled,
+        .mcm3001u-screen .footer-buttons .btn-action:disabled {
+            background-color: #f2f2f2; color: #b0b0b0; border-color: #dcdcdc; cursor: default; opacity: 1;
+        }
+
+        /* [共通化 B1] 空き領域のグレーが明細セルに透けないよう、色指定の無い明細セルは白にする
+           （表示専用セルの読取色・選択行の色は common.css の .mcm-grid の変数で上書きされる） */
+        .mcm3001u-screen :where(#mainGrid, .tenpu-table) tbody td { background-color: #fff; }
+
+        /* [共通化 B2] 罫線はセルの右・下のみ（左端の列だけ左も） */
+        #mainGrid th, #mainGrid td { border-top: 0; border-left: 0; box-sizing: border-box; }
+        #mainGrid thead th { border-bottom: 1px solid #b0bec5; }
+        #mainGrid th:first-child, #mainGrid td:first-child { border-left: 1px solid #d5dbdb; }
+        .tenpu-table { border-collapse: separate; border-spacing: 0; }
+        .tenpu-table th, .tenpu-table td { border: 1px solid #ccc; border-top: 0; border-left: 0; box-sizing: border-box; }
+        .tenpu-table th:first-child, .tenpu-table td:first-child { border-left: 1px solid #ccc; }
+
+        /* [共通化 B3] 見出し行の縦幅・明細行の縦幅21px・文字12px（共通仕様5.10） */
+        :is(#mainGrid, .tenpu-table) thead th {
+            position: -webkit-sticky; position: sticky; top: 0; z-index: 5;
+            padding: 0 4px; height: 16px; line-height: 18px; font-size: 12px;
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+        }
+        .tenpu-table thead th { background: #eef2f5; }
+        :is(#mainGrid, .tenpu-table) tbody td {
+            height: 21px; line-height: 20px; padding: 0 6px; font-size: 12px;
+            vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        #mainGrid :is(th, td).col-chk { padding: 0; text-align: center; }
+        /* チェックボックスがセルを押し広げないようブロック配置にする */
+        #mainGrid :is(thead th, tbody td) input[type="checkbox"] { display: block; margin: 0 auto; height: 13px; }
+        /* 行選択列（▶＋行番号）：列幅を変更できるよう固定幅（46px）の min/max を外す（初期幅は JS で 46px） */
+        #mainGrid :is(th, td).col-no,
+        #tenpuContent .tenpu-table :is(th, td).col-no { min-width: 0; max-width: none; padding: 0 8px 0 2px; }
+        #tenpuContent .tenpu-table thead th.col-no { z-index: 6; }
+
+        /* [共通化 B4] 列見出しクリックによる並び替えの方向表示（共通仕様9.1章：昇順▲／降順▼）
+           ・見出しの右端に固定表示する（右端6pxは列幅調整のつまみ .col-resizer のため、その左に置く）
+           ・▲▼の表示領域（右余白16px）は並び替え中の列だけに取る */
+        :is(#mainGrid, .tenpu-table) thead th.sortable { cursor:default; }
+        :is(#mainGrid, .tenpu-table) thead th.sortable.sorted { padding-right: 16px; }
+        :is(#mainGrid, .tenpu-table) thead th .sort-indicator {
+            position: absolute; top: 0; right: 6px; width: 10px;
+            line-height: 18px; text-align: center;
+            font-size: 9px; color: #000; pointer-events: none;
+        }
+
+        /* [共通化 B6] 列幅リサイズのつまみ（見出し右端6px） */
+        :is(#mainGrid, .tenpu-table) th .col-resizer {
+            position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+            cursor: col-resize; user-select: none; z-index: 6;
+        }
+        :is(#mainGrid, .tenpu-table) th .col-resizer:hover { background: rgba(69,63,120,.25); }
+        body.col-resizing { cursor: col-resize !important; }
+        body.col-resizing * { user-select: none !important; }
+
+        /* [共通化 B7] 横スクロール時の列固定（共通仕様5.7章）：▶・チェック・承認状態・NO の4列
+           left 値は列幅変更に追従させるため setupColumnResize（updateFrozen）で設定する。列は :nth-of-type で数える */
+        #mainGrid tbody tr > td:nth-of-type(-n+4) { position: -webkit-sticky; position: sticky; z-index: 3; }
+        #mainGrid thead th:nth-of-type(-n+4) { z-index: 7; }
+
+        /* [共通化 B8] 明細行の高さのユーザー手動調整（共通仕様5.8.2章）
+           ▶列セルの下端に掴みしろ（.row-resizer、JSで付与）を置き、ドラッグした行だけ高さを変える */
+        :is(#mainGrid, .tenpu-table) tbody td.col-no .row-resizer {
+            position: absolute; left: 0; bottom: 0; width: 100%; height: 4px;
+            cursor: row-resize; user-select: none; z-index: 6;
+        }
+        :is(#mainGrid, .tenpu-table) tbody td.col-no .row-resizer:hover { background: rgba(69, 63, 120, .25); }
+        body.row-resizing, body.row-resizing * { cursor: row-resize !important; user-select: none; }
+        :is(#mainGrid, .tenpu-table) tbody tr.row-resized > td {
+            height: var(--row-h); line-height: min(20px, calc(var(--row-h) - 1px)); vertical-align: middle;
+        }
+        #mainGrid tbody tr.row-resized > td input[type="checkbox"] { height: min(13px, calc(var(--row-h) - 1px)); }
+
+        /* ===== 共通仕様5.8.1：一覧の表の幅を列幅の合計で固定（JSの実行を待たず、描画の最初から列幅どおりにする）。
+           取引先名列（TKのみ表示）の有無で合計が変わる：UM＝987px／TK＝1137px ===== */
+        #mainGrid { width: 987px; min-width: 0; }
+        #mainGrid.show-tk { width: 1137px; }
+
+        /* ===== 共通仕様5.9：読み取り専用セルの文字色・選択セル（色は common.css の .mcm-grid の変数） ===== */
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody td:not(.col-chk) { color: var(--color-readonly-text, #444); }
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody td.col-no { color: var(--color-readonly-text, #444); }
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody tr.selected > td,
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody td.cell-selected { color: #000; }
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody td.cell-selected {
+            outline: 2px solid var(--color-grid-selected-border, #ababab); outline-offset: -2px;
+        }
+        /* フォーカス枠：選択状態は背景色と選択セルの枠で示す */
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody :is(td, tr):focus,
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody :is(td, tr):focus-visible { outline: none; }
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody td.cell-selected:focus,
+        .mcm-grid :is(.data-grid, .tenpu-table) tbody td.cell-selected:focus-visible { outline: 2px solid var(--color-grid-selected-border, #ababab); outline-offset: -2px; }
+        /* 【性能改善 A-06／A-08】仮想スクロール（mcm-virtual-table.js）の高さ用の空行。列固定・罫線・余白を付けず、高さだけを持たせる */
+    #mainGrid tbody tr.vt-spacer > td:nth-of-type(n) { position: static; padding: 0; border: 0; line-height: 0; background: #fff; }
+</style>
+    <script th:src="@{/js/common.js}"></script>
+    <!-- 確認・完了・エラーのポップアップは MCM1011U と同じ共通ダイアログを使用する -->
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css}"/>
+    <script defer th:src="@{/js/mcm-notifications.js}"></script>
+</head>
+<!-- [共通化 A8] mcm3001u-screen：common.css の共通仕様5.9 色定義（CSS変数）をこの画面に適用する -->
+<body class="mcm3001u-screen">
+
+<!-- サーバーメッセージ（共通ダイアログが画面表示時に自動で表示する。MCM1011U と同一） -->
+<th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message},noticeError=${error},noticeErrors=${null},noticeInfo=${null})}"></th:block>
+
+<!-- ===== ヘッダー ===== -->
+<div class="header">
+    <div class="header-left"></div>
+    <div class="header-center"><h1>承認申請一覧（MCM3001U）</h1></div>
+    <div class="header-right">
+        <!-- [共通化 A3] 機密区分表示（赤文字） -->
+        <span class="confidential-mark">Confidential(秘)</span>
+        <!-- [共通化 A3] ログインユーザー表示：担当者名（ログインID）。値は BaseController.setCommonAttributes が設定 -->
+        <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+        <a class="btn-close" th:href="@{/menu}" href="/mcm/menu">閉じる</a>
+    </div>
+</div>
+
+<!-- ===== 検索条件フォーム ===== -->
+<!--
+  現行 MCM3001U (Mcm3001uScreen.Designer.vb) のレイアウトを再現。
+  ・左列:  申請内容 / 納入先コード / サポートID / 状態 / 承認状態  (ラベル x=17, 入力 x=90)
+  ・右列:  納入先名(旧名・カナなど) / プラント名                    (ラベル x=286, 入力 x=421)
+  ・検索ボタンはエリア右上に固定配置
+-->
+<!-- data-mcm-ignore-dirty: 検索条件の入力は未保存データではないため、離脱確認（common.js）の対象外とする -->
+<form th:action="@{/mcm3001u/search}" th:object="${form}" method="post" class="search-area" data-mcm-ignore-dirty>
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+    <div class="search-grid">
+        <!-- 行1: 申請内容 -->
+        <label class="s-label">申請内容</label>
+        <!--
+          【移植】元VB Mcm3001uScreen_Load(): 権限区分により申請内容ラジオを活性制御する。
+            canSelectTk = MCM1005U権限が「作成」または「参照」 → 取引先契約(TK)を活性
+            canSelectUm = MCM2003U権限が「作成」または「参照」 → 店舗見積(UM)を活性
+          権限が無い側は編集不可（disabled）とする。初期選択はサーバ側 kensakuKbn で決定済み。
+        -->
+        <div class="s-field radio-group">
+            <label>
+                <input type="radio" name="kensakuKbn" value="1"
+                       th:checked="${form.kensakuKbn == 1}"
+                       th:disabled="${!canSelectTk}"/>取引先契約
+            </label>
+            <label>
+                <input type="radio" name="kensakuKbn" value="2"
+                       th:checked="${form.kensakuKbn == 2}"
+                       th:disabled="${!canSelectUm}"/>店舗見積
+            </label>
+        </div>
+        <span class="s-label2"></span>
+        <span class="s-field2"></span>
+
+        <!-- 行2: 納入先コード / 納入先名(旧名・カナなど) -->
+        <label class="s-label">納入先コード</label>
+        <div class="s-field">
+            <input type="text" th:field="*{nonyusakiCd}" class="input-md"/>
+        </div>
+        <label class="s-label2">納入先名(旧名・カナなど)</label>
+        <div class="s-field2">
+            <input type="text" th:field="*{nonyusakiNk}" class="input-xl"/>
+        </div>
+
+        <!-- 行3: サポートID / プラント名 -->
+        <label class="s-label">サポートID</label>
+        <div class="s-field">
+            <input type="text" th:field="*{supportId}" class="input-sm"/>
+        </div>
+        <label class="s-label2">プラント名</label>
+        <div class="s-field2">
+            <input type="text" th:field="*{plantNk}" class="input-xl"/>
+        </div>
+
+        <!-- 行4: 状態 (見積・契約・解約・破棄) -->
+        <label class="s-label">状態</label>
+        <div class="s-field chk-group">
+            <label><input type="checkbox" th:field="*{jotaiMitsumori}"/>見積</label>
+            <label><input type="checkbox" th:field="*{jotaiKeiyaku}"/>契約</label>
+            <label><input type="checkbox" th:field="*{jotaiKaiyaku}"/>解約</label>
+            <label><input type="checkbox" th:field="*{jotaiHaki}"/>破棄</label>
+        </div>
+        <span class="s-label2"></span>
+        <span class="s-field2"></span>
+
+        <!-- 行5: 承認状態 (審査中・承認中・差戻中・承認済) -->
+        <label class="s-label">承認状態</label>
+        <div class="s-field chk-group">
+            <label><input type="checkbox" th:field="*{shinsachu}"/>審査中</label>
+            <label><input type="checkbox" th:field="*{shoninchu}"/>承認中</label>
+            <label><input type="checkbox" th:field="*{sashimodoshi}"/>差戻中</label>
+            <label><input type="checkbox" th:field="*{shoninzumi}"/>承認済</label>
+        </div>
+        <span class="s-label2"></span>
+        <span class="s-field2"></span>
+    </div>
+
+    <!-- 検索ボタン: エリア右上 -->
+    <button type="submit" class="btn-search search-btn-top">検索</button>
+</form>
+
+<!-- 下部エリア（添付・承認/差戻しボタン）は一覧より先に出力する。一覧は件数が多く読み込みに時間がかかり、検索結果の表示中は
+     下部エリアが届くまで画面に出ないため、先に届いた下部エリアを CSS の order で画面下に固定表示する。
+     読み込み完了後は JS で DOM 順を元（一覧→下部エリア）に戻し、Tab順を正しくする -->
+<!-- ===== 下部エリア: 左=添付ファイル / 右=承認・差戻しボタン ===== -->
+<!--
+  現行 Mcm3001uScreen:
+    <<添付>> ラベル + 添付グリッド(幅368,ファイル名列300,ディレクトリ非表示) を左下に配置。
+    差戻し(x=1080) / 承認(x=1168) ボタンを右下に配置。
+-->
+<div class="footer-area">
+    <div class="tenpu-panel">
+        <div class="caption-label">&lt;&lt; 添付 &gt;&gt;</div>
+        <div class="tenpu-grid-wrap mcm-grid">
+            <div id="tenpuContent">
+                <!-- 【性能改善 A-06／A-08】添付は選択した一覧の行の分だけ mcm3001u.js が作る（従来の th:each の .tenpu-item と同じ構成） -->
+                <div id="tenpu-empty" th:if="${form.rows == null or form.rows.isEmpty()}">
+                    <table class="sub-table tenpu-table"><colgroup><col style="width:46px;"/><col style="width:300px;"/></colgroup>
+                        <thead><tr><th class="col-no"></th><th class="sortable" data-sort-key="tenpufileNk">ファイル名<span class="sort-indicator"></span></th></tr></thead>
+                        <tbody><tr><td class="col-no"><span class="row-marker"></span><span class="row-num">1</span></td><td>&nbsp;</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 承認・差戻しボタン（現行: 右下。参照権限では非表示） -->
+    <div class="footer-buttons" th:if="${canApprove}">
+        <button type="button" class="btn-action btn-warning" onclick="doReject()">差戻し</button>
+        <button type="button" class="btn-action btn-primary" onclick="doApprove()">承認</button>
+    </div>
+</div>
+
+<!-- ===== 承認/差戻し アクションフォーム（グリッド領域を内包し伸縮） ===== -->
+<form id="actionForm" class="list-form" method="post" th:action="@{/mcm3001u/approve}">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+    <!-- << 申請 >> ラベル（現行: グリッド直上） -->
+    <div class="list-caption">
+        <span class="caption-label">&lt;&lt; 申請 &gt;&gt;</span>
+        <!--/* 【VB準拠】Mcm3001uScreen.Designer.vb には件数表示（検索結果: n件）が無いため表示しない */-->
+    </div>
+    <!-- 一覧グリッド -->
+    <!--
+      show-tk クラスは TK（kensakuKbn=1）時のみ付与し、取引先名列を表示する。
+      UM（kensakuKbn=2）時は col-torihikisaki は display:none のまま。
+    -->
+    <div class="grid-wrap mcm-grid">
+        <!-- [共通化 B6] data-no-fill：画面幅が余っても最終列を広げない / [共通化 B7] data-frozen-cols：▶〜NO の4列を横スクロール時に固定 -->
+        <table class="data-grid" id="mainGrid" data-no-fill data-frozen-cols="4"
+               th:classappend="${form.kensakuKbn == 1} ? 'show-tk' : ''">
+            <!--
+              現行 Mcm3001uScreen の列順・列幅に合わせる:
+                チェック / 承認状態(78) / NO / 開始日(75) / 時間(60) /
+                取引先名(150,TKのみ) / 納入先名(150) / サポートID(80) / プラント名(150) /
+                金額(75) / 担当者(80) / 状態(55)
+              ※現行に機器構成列は無い
+            -->
+            <colgroup>
+                <col style="width:46px;"/>    <!-- ▶＋行番号 -->
+                <col style="width:28px;"/>    <!-- チェック -->
+                <col style="width:78px;"/>    <!-- 承認状態 -->
+                <col style="width:110px;"/>   <!-- NO -->
+                <col style="width:75px;"/>    <!-- 開始日 -->
+                <col style="width:60px;"/>    <!-- 時間 -->
+                <col class="col-torihikisaki" style="width:150px;"/>  <!-- 取引先名（TKのみ） -->
+                <col style="width:150px;"/>   <!-- 納入先名 -->
+                <col style="width:80px;"/>    <!-- サポートID -->
+                <col style="width:150px;"/>   <!-- プラント名 -->
+                <col style="width:75px;"/>    <!-- 金額 -->
+                <col style="width:80px;"/>    <!-- 担当者 -->
+                <col style="width:55px;"/>    <!-- 状態（[共通化 B6] 余白を吸収せず初期幅のまま表示する） -->
+            </colgroup>
+            <thead>
+            <tr>
+                <th class="col-no"></th>
+                <th class="col-chk"><input type="checkbox" id="chkAll" title="全選択"/></th>
+                <!-- [共通化 B4] 列見出しクリックで並び替え（▶列・選択チェック列は対象外） -->
+                <th class="sortable" data-sort-key="syouninJotai">承認状態<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="shoruiNo">NO<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="kaisiDt">開始日<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="keiyakujikantai" data-sort-type="number">時間<span class="sort-indicator"></span></th>
+                <th class="col-torihikisaki sortable" data-sort-key="torihikisakiNk">取引先名<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="nonyusakiNk">納入先名<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="supportId">サポートID<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="plantNk">プラント名<span class="sort-indicator"></span></th>
+                <!--/* 見出しは他の列と同じ左寄せ（セルの金額は右寄せのまま） */--><th class="sortable" data-sort-key="kingaku" data-sort-type="number">金額<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="iraitantoNk">担当者<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="jotai">状態<span class="sort-indicator"></span></th>
+            </tr>
+            </thead>
+            <tbody id="mainTbody">
+            <!-- 【性能改善 A-06／A-08】一覧の行は #mcm3001uData（JSON）から mcm3001u.js が見えている範囲だけ作る（従来の th:each の tr と同じ構成） -->
+            </tbody>
+        </table>
+    </div>
+</form>
+
+<!-- 【性能改善 A-06／A-08】一覧データ（形式は Mcm3001uController#rowsJson）と画面の設定値。画面の処理は static/js/mcm3001u.js -->
+<script type="application/json" id="mcm3001uData" th:utext="${rowsJson}"></script>
+<span id="mcm3001uConfig" hidden
+      th:data-kensaku-kbn="${form.kensakuKbn}"
+      th:data-attach="@{/mcm3001u/attachment}"
+      th:data-link1005="@{/mcm3001u/link/mcm1005u}"
+      th:data-link2003="@{/mcm3001u/link/mcm2003u}"
+      th:data-approve="@{/mcm3001u/approve}"
+      th:data-reject="@{/mcm3001u/reject}"></span>
+<script th:src="@{/js/mcm-virtual-table.js(v=20261204-focus)}"></script>
+<script th:src="@{/js/mcm3001u.js(v=20261209-jikan)}"></script>
+
+</body>
+</html>
