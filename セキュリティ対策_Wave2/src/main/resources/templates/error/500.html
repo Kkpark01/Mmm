@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <title>MCM - システムエラー</title>
+    <style>
+        body { font-family: "MS UI Gothic", "Meiryo", sans-serif; background: #f0f2f5;
+               display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .error-container { background: #fff; padding: 40px; border-radius: 8px;
+                          box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-width: 600px; text-align: center; }
+        .error-code { font-size: 72px; color: #dc2626; font-weight: bold; }
+        .error-title { font-size: 20px; color: #333; margin: 16px 0; }
+        .back-link { display: inline-block; margin-top: 24px; padding: 10px 24px;
+                    background: #1a56db; color: #fff; border-radius: 4px; text-decoration: none; }
+    </style>
+    <script th:src="@{/js/common.js}"></script>
+</head>
+<body>
+<div class="error-container">
+    <div class="error-code">500</div>
+    <div class="error-title" th:text="${errorMessage}">システムエラーが発生しました。</div>
+    <a th:href="@{/menu}" class="back-link">メニューに戻る</a>
+</div>
+</body>
+</html>

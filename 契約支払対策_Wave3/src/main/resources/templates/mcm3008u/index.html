@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<!--
+  【変換元】Mcm3008uScreen.Designer.vb / Mcm3008uScreen.vb
+  MCM3008U — 製番確認
+
+  【レイアウト根拠】VB版 Mcm3008uScreen.Designer.vb の絶対座標
+    ・検索条件（左ラベル x=11 / 左入力 x=95、右ラベル x=360 / 右入力 x=426）
+        行1: 店舗名 [Combobox w=172]
+        行2: 納入先コード [w=110]        納入先名   [w=251]
+        行3: サポートID   [w=67]         プラント名 [w=251]
+    ・検索ボタン (1168, 49) … 検索エリア右端・行3と同じ高さ
+    ・CpLabel18 (1, 77, w=1263, h=1) … 検索エリア下の区切り線
+    ・SHINSEILabel (5, 84) "<< 製番 >>" … グリッド直上の見出し
+    ・DataGridView (3, 99, 1240x775) RowNumberDisplay=True … 行番号列あり
+    ・確認ボタン (1168, 880) … グリッド下・右寄せ
+  【デザイン参照】MCM3001U / MCM2008U（紫帯ヘッダー / data-grid / カスタムダイアログ）
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="_csrf"        th:content="${_csrf != null} ? ${_csrf.token}      : ''"/>
+    <meta name="_csrf_header" th:content="${_csrf != null} ? ${_csrf.headerName} : ''"/>
+    <title>製番確認（MCM3008U）</title>
+    <!-- [共通化 A8/B1] 共通仕様5.9 の色定義（CSS変数）を body.mcm3008u-screen に適用するため common.css を読み込む
+         （MCM3001U と同じ。画面固有の指定が後勝ちになるよう <style> より前に置く） -->
+    <link rel="stylesheet" th:href="@{/css/mcm-notifications.css(v=20260910)}"/><script defer th:src="@{/js/mcm-notifications.js(v=20261125-seiban)}"></script>
+    <link rel="stylesheet" th:href="@{/css/common.css}" href="../css/common.css"/>
+    <style>
+        /* ===== 共通レイアウト (MCM3001U 準拠) ===== */
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { height: 100%; }
+        /* 画面全体を縦フレックスにし、グリッドのみスクロール・上下は常時表示 */
+        body {
+            margin: 0; padding: 8px;
+            font-family: initial; font-size: 12px; background: #fff;
+            display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden;
+        }
+        button, .btn, .btn-close { cursor: pointer; -webkit-user-select: none; user-select: none; }
+
+        /* [共通化 A1] 画面見出し帯（共通仕様1.1章／MCM0019U準拠）：縦幅 30px */
+        .header {
+            flex: 0 0 auto;
+            display: flex; align-items: center; justify-content: space-between;
+            background-color: #453f78; color: #fff;
+            height: 30px; min-height: 0; padding: 0 10px; box-sizing: border-box;
+        }
+        /* [共通化 A2] 画面名を帯の中央に置く：左右の領域を同じ幅にし、右側に表示項目が増えても画面名が左に寄らないようにする */
+        .header .header-left, .header .header-right { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+        .header .header-right { justify-content: flex-end; }
+        .header .header-center { flex: 0 0 auto; text-align: center; }
+        .header .header-center h1 {
+            margin: 0; font-size: 15px; font-weight: bold; color: #fff;
+            letter-spacing: 2px; line-height: 22.5px;
+        }
+        /* [共通化 A3] 機密区分表示（赤文字）・ログインユーザー表示（MCM0001U準拠） */
+        .header .confidential-mark { font-size: 13px; color: #FF0000; margin-right: 20px; white-space: nowrap; }
+        .header .login-user { font-size: 13px; margin-right: 12px; white-space: nowrap; }
+        .btn-close {
+            display: inline-block; padding: 2px 12px; font-size: 12px; color: #000;
+            background-color: #fff; border: 1px solid #adadad;
+            border-radius: 2px; box-shadow: inset 0 1px 0 #fff; line-height: 1.6; text-decoration: none;
+        }
+        /* [共通化 A4] 見出し帯内の「閉じる」ボタン。ウィンドウ幅を狭めても文字が折り返さないようにする。
+           マウスカーソルを合わせると薄い灰色（帯の外のボタンの薄い青とは異なる） */
+        .header .btn-close { padding: 0 18px; line-height: 20px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+        .header .btn-close:hover { background-color: #e5e5e5; border-color: #adadad; }
+        .header .btn-close:active { background-color: #cccccc; border-color: #adadad; }
+
+        /* ===== 検索エリア =====
+           VB版 CpLabel18 (y=77, 幅1263, 高さ1) を border-bottom で再現 */
+        .search-area {
+            flex: 0 0 auto;
+            position: relative;
+            padding: 5px 10px 6px;
+            border-bottom: 1px solid #ccc;
+            background: #f7f7f7;
+        }
+        /*
+          VB版の絶対座標を4列グリッドに写す:
+            左ラベル x=11 / 左入力 x=95 / 右ラベル x=360 / 右入力 x=426
+            → 列幅: 84px(=95-11) / max-content / 66px(=426-360) / auto
+        */
+        .search-grid {
+            display: grid;
+            grid-template-columns: 84px minmax(172px, max-content) max-content auto;
+            row-gap: 3px;
+            column-gap: 0;
+            align-items: center;
+            width: fit-content;
+        }
+        .search-grid .s-label,
+        .search-grid .s-label2 { white-space: nowrap; font-size: 12px; }
+        /* 右ラベル列は x=360 から始まるため、左入力域との間隔を確保する */
+        .search-grid .s-label2 { padding-left: 24px; padding-right: 6px; }
+        .search-grid .s-field,
+        .search-grid .s-field2 { display: flex; align-items: center; white-space: nowrap; }
+        .search-area input[type="text"],
+        .search-area select {
+            height: 20px; border: 1px solid #aaa; padding: 0 4px; font-size: 12px;
+            border-radius: 2px; background: #fff;
+        }
+        .search-area input[type="text"]:focus,
+        .search-area select:focus { outline: 1px solid #7eb4ea; border-color: #7eb4ea; }
+        /* VB版のコントロール幅をそのまま踏襲 */
+        .w-tenpo       { width: 172px; }  /* IRAIMEISHO4_NKCombobox w=172 */
+        .w-nonyusakicd { width: 110px; }  /* NONYUSAKI_CDTextBox     w=110 */
+        .w-nonyusakink { width: 251px; }  /* NONYUSAKI_NKTextBox     w=251 */
+        .w-supportid   { width:  67px; }  /* SUPPORT_IDTextBox       w=67  */
+        .w-plantnk     { width: 251px; }  /* PLANT_NKTextBox         w=251 */
+
+        /* 検索ボタン: VB版 (1168, 49) → 検索エリア右端・下寄せ（行3と同じ高さ） */
+        .search-btn-pos { position: absolute; right: 10px; bottom: 6px; }
+
+        /* ===== 一覧フォーム: 残り高さを占有 ===== */
+        .list-form {
+            flex: 1 1 auto;
+            display: flex; flex-direction: column;
+            min-height: 0;
+        }
+
+        /* << 製番 >> 見出し（VB版 SHINSEILabel。グリッド直上） */
+        .list-caption {
+            flex: 0 0 auto;
+            display: flex; align-items: center;
+            padding: 3px 8px 2px;
+            background: #fff;
+        }
+        .caption-label { font-size: 12px; }
+
+        /* [共通化 A5] 帯の外のボタン（検索・確認）：共通仕様6.3の白系ボタンの標準配色。
+           common.css の .btn-primary（青）より優先させるため body.mcm3008u-screen を前置して詳細度を上げる */
+        body.mcm3008u-screen .search-area .btn-search,
+        body.mcm3008u-screen .footer-area .btn-action {
+            padding: 2px 16px; font-size: 12px; line-height: 1.3; min-width: 70px;
+            background-color: #fff; color: #000; border: 1px solid #aaa; border-radius: 2px;
+            text-align: center;
+        }
+        /* マウスカーソルを合わせると薄い青、押下中は #cce4f7（VB版のWindows標準ボタンに合わせた配色） */
+        body.mcm3008u-screen .search-area .btn-search:hover:not(:disabled),
+        body.mcm3008u-screen .footer-area .btn-action:hover:not(:disabled) { background-color: #e5f1fb; border-color: #0078d7; }
+        body.mcm3008u-screen .search-area .btn-search:active:not(:disabled),
+        body.mcm3008u-screen .footer-area .btn-action:active:not(:disabled) { background-color: #cce4f7; border-color: #005499; }
+        /* 非活性（参照権限）：共通仕様6.3の非活性配色（opacityには頼らない） */
+        body.mcm3008u-screen .search-area .btn-search:disabled,
+        body.mcm3008u-screen .footer-area .btn-action:disabled {
+            background-color: #f2f2f2; color: #b0b0b0; border-color: #dcdcdc; cursor: default; opacity: 1;
+        }
+
+        /* ===== グリッド ===== */
+        .grid-wrap {
+            flex: 1 1 auto;
+            min-height: 80px;
+            overflow: auto;
+            border-bottom: 1px solid #ccc;
+            /* [共通化 B1] 表の外側（行・列の無い空き領域）。共通仕様5.9の色（common.css の変数） */
+            background: var(--color-grid-empty-bg, #ababab);
+        }
+        /* [共通化 B6] 画面幅が余っても最終列を広げない（列幅の合計を JS で table の幅にする） */
+        .data-grid {
+            border-collapse: separate; border-spacing: 0;
+            table-layout: fixed; font-size: 12px; white-space: nowrap; width: max-content;
+        }
+        .data-grid th, .data-grid td {
+            box-sizing: border-box; font-size: 12px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            /* [共通化 B2] 罫線はセルの右・下のみ（左端の列だけ左も） */
+            border-top: 0; border-left: 0;
+        }
+        /* [共通化 B3] 見出し行の縦幅（共通仕様5.10）。見出し名が列幅に収まらない時は「…」で省略表示する */
+        .data-grid thead th {
+            position: sticky; top: 0; z-index: 5;
+            background: #eef2f5; color: #2c3e50;
+            /* 見出しの罫線：MCM0016U と同じ（セル間は薄い罫線、上下は濃い罫線を inset で重ねる） */
+            border-right: 1px solid #d5dbdb; border-bottom: 1px solid #d5dbdb;
+            box-shadow: inset 0 -1px 0 #b0bec5, inset 0 1px 0 #b0bec5;
+            padding: 0 4px; height: 16px; line-height: 18px; text-align: left; font-weight: normal;
+            text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+            -webkit-user-select: none; user-select: none; cursor: default;
+        }
+        .data-grid thead th:first-child { border-left: 1px solid #d5dbdb; }
+        .data-grid tbody td:first-child { border-left: 1px solid #d5dbdb; }
+        /* [共通化 B3] 明細セルの縦幅 21px（内容20px＋下罫線1px）。
+           [共通化 B1] 空き領域のグレーが明細セルに透けないよう、明細セルの既定は白（表示専用セルは下の読取色） */
+        .data-grid tbody td {
+            background-color: #fff;
+            border-right: 1px solid #d5dbdb; border-bottom: 1px solid #d5dbdb;
+            padding: 0 6px; vertical-align: middle; height: 21px; line-height: 20px;
+        }
+        /* セル選択のため td にフォーカスを移した時、ブラウザ既定の枠は出さない（選択セルの枠は .cell-selected で描く） */
+        .data-grid tbody td:focus:not(.cell-selected), .data-grid tbody tr:focus { outline: none; }
+        /* 【共通仕様5.9】製番グリッドは読み取り専用（VB版: 各列 ReadOnly=True）のため、
+           表示専用セルの背景色を読み取り専用背景色（--color-readonly-bg / #e7e7e7）にする。
+           チェック欄は操作できる場合のみ白のまま、参照権限で非活性の場合はグレーにする
+           （VB版: AuthorityIsThrough=False で一覧全体が ReadOnly）。
+           :where() で詳細度を上げず、選択行・選択セル・行番号列の色指定を優先させる。
+           変数未定義時は共通仕様の値を使う。 */
+        .data-grid tbody td:where(:not(:has(input:not(:disabled)))) { background-color: var(--color-readonly-bg, #e7e7e7); color: var(--color-readonly-text, #444); }
+        .data-grid td.col-chk { text-align: center; padding: 0; }
+        /* 操作できるチェック欄は白背景（グリッドの空き領域色が透けないよう明示する）。
+           選択行・選択セルの色（下の詳細度の高い指定）は優先させる。 */
+        .data-grid tbody td.col-chk:where(:has(input:not(:disabled))) { background-color: #fff; }
+        /* [共通化 B3] チェックボックスがセルを押し広げないようブロック配置にする（共通仕様5.10） */
+        .data-grid tbody td.col-chk input[type="checkbox"] { display: block; margin: 0 auto; height: 13px; }
+        /* 選択表示（VB版 DataGridViewCellStyle7: SelectionBackColor=DarkGray / SelectionForeColor=Black）
+           VB版 DataGridView の SelectionMode 既定値 RowHeaderSelect + MultiSelect=False の挙動:
+             ・行ヘッダ（先頭の行番号列）を押す → 行全体を選択 → 行の背景が変わる
+             ・データセルを押す           → そのセルのみ選択 → セルの背景だけ変わる
+           マウスオーバーによる強調はVB版に無いため設定しない。 */
+        /* [共通化 B1] 選択行・選択セルの色は共通仕様5.9の変数（チェック欄の白より優先させるため tbody を含めて詳細度を上げる） */
+        .data-grid tbody tr.row-selected td { background-color: var(--color-grid-selected, #ababab); color: #000; }
+        .data-grid tbody td.cell-selected {
+            background-color: var(--color-grid-selected-cell, #ababab); color: #000;
+            outline: 2px solid var(--color-grid-selected-border, #ababab); outline-offset: -2px;
+        }
+        /* 金額列（VB版 DataGridViewCellStyle6: MiddleRight / Format="C0"） */
+        .data-grid td.col-right { text-align: right; }   /* 見出し（th）は MCM0016U と同じく常に左寄せ */
+
+        /* 行番号列（VB版 RowNumberDisplay=True 準拠：▶マーカー＋1始まりの連番を同一セルに表示）
+           ▶は現在行を示すマーカーのみ。 */
+        .data-grid th.col-no, .data-grid td.col-no {
+            padding: 0 6px 0 4px; color: #555; background-color: #f7f9fa;
+            text-align: right; white-space: nowrap;
+        }
+        /* [共通化 B3] ▶マーカー・行番号は明細行の内容の高さ（20px）に収める */
+        .data-grid td.col-no .row-marker {
+            display: inline-block; width: 12px; height: 20px; line-height: 20px; vertical-align: top;
+            text-align: center; color: #000; font-size: 11px;
+        }
+        .data-grid td.col-no .row-num { display: inline-block; min-width: 16px; text-align: right; vertical-align: top; }
+        .data-grid tbody tr.row-current td.col-no .row-marker::before { content: "▶"; }
+
+        /* ===== [共通化 B6] 列幅リサイズ（MCM0019U 準拠。つまみは JS で見出しに付与） ===== */
+        .data-grid th .col-resizer {
+            position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+            cursor: col-resize; user-select: none; z-index: 6;
+        }
+        .data-grid th .col-resizer:hover { background: rgba(69,63,120,.25); }
+        body.col-resizing { cursor: col-resize !important; }
+        body.col-resizing * { user-select: none !important; }
+
+        /* ===== [共通化 B4] 列見出しクリックによる並び替え（共通仕様9.1章：昇順▲／降順▼） =====
+           ・見出しの右端に固定表示する（右端6pxは列幅調整のつまみのため、その左に置く）
+           ・▲▼の表示領域（右余白16px）は並び替え中の列だけに取る */
+        #mainGrid thead th.sortable { cursor:default; }
+        #mainGrid thead th.sortable.sorted { padding-right: 16px; }
+        .data-grid thead th .sort-indicator {
+            position: absolute; top: 0; right: 6px; width: 10px;
+            line-height: 18px; text-align: center;
+            font-size: 9px; color: #000; pointer-events: none;
+        }
+
+        /* ===== [共通化 B7] 横スクロール時の列固定（共通仕様5.7章）：▶＋行番号・チェックの2列
+           （VB版 CHECK_FLG_SEIBAN_CheckBox.Frozen=True に合わせる）。
+           left 値は列幅変更に追従させるため JS（updateFrozen）で設定する。列の数え方は :nth-of-type ===== */
+        #mainGrid tbody tr > td:nth-of-type(-n+2) { position: -webkit-sticky; position: sticky; z-index: 3; }
+        #mainGrid thead th:nth-of-type(-n+2) { z-index: 7; }
+
+        /* ===== [共通化 B8] 明細行の高さのユーザー手動調整（共通仕様5.8.2章） =====
+           ▶列セルの下端に掴みしろ（.row-resizer、JSで付与）を置き、ドラッグした行だけ高さを変える */
+        .data-grid tbody td.col-no .row-resizer {
+            position: absolute; left: 0; bottom: 0; width: 100%; height: 4px;
+            cursor: row-resize; user-select: none; z-index: 6;
+        }
+        .data-grid tbody td.col-no .row-resizer:hover { background: rgba(69, 63, 120, .25); }
+        body.row-resizing, body.row-resizing * { cursor: row-resize !important; user-select: none; }
+        .data-grid tbody tr.row-resized > td {
+            height: var(--row-h); line-height: min(20px, calc(var(--row-h) - 1px)); vertical-align: middle;
+        }
+        .data-grid tbody tr.row-resized > td input[type="checkbox"] { height: min(13px, calc(var(--row-h) - 1px)); }
+        .data-grid tbody tr.row-resized > td.col-no .row-marker {
+            height: min(20px, calc(var(--row-h) - 1px)); line-height: min(20px, calc(var(--row-h) - 1px));
+        }
+
+        /* ===== 下部エリア: 右下に確認ボタン（VB版 KAKUNINButton (1168,880)） ===== */
+        .footer-area {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            background: #fff;
+            /* [共通化 A5] 確認ボタンは右寄せ・上余白4px・下余白なし（MCM0019U の登録ボタンと同じ） */
+            padding: 4px 10px 0;
+        }
+        .footer-buttons { display: flex; align-items: center; gap: 8px; }
+
+    </style>
+    <script th:src="@{/js/common.js}"></script>
+</head>
+<!-- [共通化 A8] mcm3008u-screen：common.css の共通仕様5.9 色定義（CSS変数）をこの画面に適用する
+     （layout:decorate ではないため body のみに付ける。このクラスには余白・高さを指定しない） -->
+<!-- 【VB準拠 通番2294】data-initial-focus：確認の後は確認ボタン、それ以外は検索ボタンにフォーカスを当てる -->
+<body class="mcm3008u-screen" th:attr="data-initial-focus=${mcm3008uFocus == 'confirm'} ? 'confirm' : 'search'">
+
+<!-- サーバーメッセージ -->
+<th:block th:replace="~{fragments/mcm-notifications :: messages(noticeMessage=${message}, noticeError=${error}, noticeErrors=${null}, noticeInfo=${null})}"></th:block>
+
+<!-- ===== ヘッダー ===== -->
+<div class="header">
+    <div class="header-left"></div>
+    <div class="header-center"><h1>製番確認（MCM3008U）</h1></div>
+    <div class="header-right">
+        <!-- [共通化 A3] 機密区分表示（赤文字） -->
+        <span class="confidential-mark">Confidential(秘)</span>
+        <!-- [共通化 A3] ログインユーザー表示：担当者名（ログインID）。値は BaseController.setCommonAttributes が設定 -->
+        <span class="login-user" th:if="${loginUserId != null}" th:text="${loginUserName} + '（' + ${loginUserId} + '）'"></span>
+        <a class="btn-close" th:href="@{/menu}" href="/mcm/menu">閉じる</a>
+    </div>
+</div>
+
+<!-- ===== 検索条件フォーム =====
+     VB版 Me.AcceptButton = "SearchButton" … Enter キーで検索を実行する（form の既定動作）
+     data-mcm-ignore-dirty: 検索条件の入力は未保存データではないため、離脱確認（common.js）の対象外とする -->
+<form th:action="@{/mcm3008u/search}" th:object="${form}" method="post" class="search-area" data-mcm-ignore-dirty>
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <!-- 【VB準拠 通番450】このタブの状態の ID（検索はこのタブの状態だけを入れ替える） -->
+    <input type="hidden" name="tabId" th:value="${tabId}"/>
+
+    <div class="search-grid">
+        <!-- 行1: 店舗名（VB版 IRAIMEISHO4_NKCombobox / DropDownList・先頭ブランク行あり） -->
+        <label class="s-label" for="iraitenpoId">店舗名</label>
+        <div class="s-field">
+            <select id="iraitenpoId" name="iraitenpoId" class="w-tenpo">
+                <option value=""></option>
+                <option th:each="opt : ${iraitenpoOptions}"
+                        th:value="${opt.id}"
+                        th:text="${opt.name}"
+                        th:selected="${opt.id == form.iraitenpoId}">
+                </option>
+            </select>
+        </div>
+        <span class="s-label2"></span>
+        <span class="s-field2"></span>
+
+        <!-- 行2: 納入先コード / 納入先名 -->
+        <label class="s-label" for="nonyusakiCd">納入先コード</label>
+        <div class="s-field">
+            <!-- id は th:field が項目名から自動生成する（label の for と一致） -->
+            <input type="text" th:field="*{nonyusakiCd}" class="w-nonyusakicd"/>
+        </div>
+        <label class="s-label2" for="nonyusakiNk">納入先名</label>
+        <div class="s-field2">
+            <input type="text" th:field="*{nonyusakiNk}" class="w-nonyusakink"/>
+        </div>
+
+        <!-- 行3: サポートID / プラント名 -->
+        <label class="s-label" for="supportId">サポートID</label>
+        <div class="s-field">
+            <input type="text" th:field="*{supportId}" class="w-supportid"/>
+        </div>
+        <label class="s-label2" for="plantNk">プラント名</label>
+        <div class="s-field2">
+            <input type="text" th:field="*{plantNk}" class="w-plantnk"/>
+        </div>
+    </div>
+
+    <!-- 検索ボタン: VB版 (1168, 49) → エリア右端 -->
+    <button type="submit" class="btn-search search-btn-pos">検索</button>
+</form>
+
+<!-- ===== 確認アクションフォーム（グリッド領域を内包し伸縮） =====
+     【VB準拠 通番2293】data-mcm-ignore-dirty：旧は一覧（MCM_UM_MITSUMORIDataGridView）が ChangedCheckIsThrough=True で、
+     チェックを入れても変更の印を立てない。一覧のチェックは離脱確認（common.js）の対象外とする（MCM3003U 通番2108 と同じ） -->
+<form id="confirmForm" class="list-form" method="post" th:action="@{/mcm3008u/confirm}" th:attr="data-confirm-user=${confirmUserName}" data-mcm-ignore-dirty>
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <!-- 【VB準拠 通番450】このタブの状態の ID（確認は、このタブが表示した一覧の行を対象にする） -->
+    <input type="hidden" name="tabId" th:value="${tabId}"/>
+
+    <!-- << 製番 >> 見出し（VB版 SHINSEILabel） -->
+    <div class="list-caption">
+        <span class="caption-label">&lt;&lt; 製番 &gt;&gt;</span>
+    </div>
+
+    <!-- ===== グリッド =====
+         VB版 MCM_UM_MITSUMORIDataGridView の列順・列幅をそのまま踏襲:
+           CHECK_FLG(20) / 確認(55) / 依頼日付(110) / 依頼者(80) / 店舗名(120) /
+           サポートID(80) / 納入先名(150) / プラント名(150) / 金額(75) /
+           開始日(80) / 終了日(80) / ハードウェア製番(110) / ソフトウェア製番(110) / 備考
+         ※ UK_SEIBAN_ID / UK_KEIYAKU_ID は Visible=False のため非表示（checkbox の value で保持） -->
+    <div class="grid-wrap">
+        <!-- [共通化 B7] data-frozen-cols：▶＋行番号・チェックの2列を横スクロール時に固定する（VB版 CHECK 列 Frozen=True）
+             [共通化 B6] data-no-fill：列幅を画面幅に合わせて広げない -->
+        <table class="data-grid" id="mainGrid" data-frozen-cols="2" data-no-fill>
+            <colgroup>
+                <col style="width:42px;"/>    <!-- ▶＋行番号 -->
+                <col style="width:26px;"/>    <!-- チェック        w=20 -->
+                <col style="width:55px;"/>    <!-- 確認            w=55 -->
+                <col style="width:110px;"/>   <!-- 依頼日付        w=110 -->
+                <col style="width:80px;"/>    <!-- 依頼者          w=80 -->
+                <col style="width:120px;"/>   <!-- 店舗名          w=120 -->
+                <col style="width:80px;"/>    <!-- サポートID      w=80 -->
+                <col style="width:150px;"/>   <!-- 納入先名        w=150 -->
+                <col style="width:150px;"/>   <!-- プラント名      w=150 -->
+                <col style="width:75px;"/>    <!-- 金額            w=75 -->
+                <col style="width:80px;"/>    <!-- 開始日          w=80 -->
+                <col style="width:80px;"/>    <!-- 終了日          w=80 -->
+                <col style="width:110px;"/>   <!-- ハードウェア製番 w=110 -->
+                <col style="width:110px;"/>   <!-- ソフトウェア製番 w=110 -->
+                <col style="width:200px;"/>   <!-- 備考（[共通化 B9] 既定幅100pxの2倍） -->
+            </colgroup>
+            <thead>
+            <tr>
+                <th class="col-no"></th>
+                <!-- VB版 CHECK_FLG_SEIBAN_CheckBox.HeaderText = "" （全選択チェックボックスは無い） -->
+                <th class="col-chk"></th>
+                <!-- [共通化 B4] 並び替え：▶＋行番号列・選択チェック列は対象外。
+                     data-sort-type：number=金額（￥・カンマを除いた数値）／date=日付（文字列比較）／未指定=文字列（確認は表示名で比較） -->
+                <th class="sortable" data-sort-key="kakuninKbn">確認<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="kakuniniraiDt" data-sort-type="date">依頼日付<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="kakuniniraiBy">依頼者<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="iraimeisho4Nk">店舗名<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="supportId">サポートID<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="nonyusakiNk">納入先名<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="plantNk">プラント名<span class="sort-indicator"></span></th>
+                <th class="col-right sortable" data-sort-key="hosyuGkin" data-sort-type="number">金額<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="kaisiDt" data-sort-type="date">開始日<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="syuryoDt" data-sort-type="date">終了日<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="hardSeiban">ハードウェア製番<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="softSeiban">ソフトウェア製番<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-key="biko">備考<span class="sort-indicator"></span></th>
+            </tr>
+            </thead>
+            <tbody id="mainTbody">
+            <!-- VB版は0件時に何も表示しない（グリッドの空き領域のみ） -->
+            <tr th:each="row,stat : ${form.rows}"
+                th:classappend="${stat.index == 0} ? 'row-current' : ''">
+
+                <!-- 行番号（1始まり）＋現在行▶マーカー（VB版 RowNumberDisplay 準拠） -->
+                <td class="col-no"><span class="row-marker"></span><span class="row-num" th:text="${stat.count}"></span><!--
+                     【VB準拠 通番450】この画面が表示した時点の値（製番ID|確認区分|更新日時）。サーバーがこのタブの状態を
+                     捨てていた（100 タブより古い）ときだけ、旧と同じく表示した時点の値で確認するために使う -->
+                    <input type="hidden" name="orgKey"
+                           th:value="${row.ukSeibanId.toPlainString() + '|' + (row.kakuninKbn ?: '') + '|' + row.lastupdateKey}"/></td>
+
+                <td class="col-chk">
+                    <!-- 【移植】元VB: MCM_UM_MITSUMORIDataGridView.AuthorityIsThrough=False
+                         参照権限の場合は一覧が ReadOnly になりチェックできない -->
+                    <input type="checkbox" name="checkedIds"
+                           th:value="${row.ukSeibanId}"
+                           th:attr="data-kakuninirai-by=${row.kakuniniraiBy},data-kakunin-kbn=${row.kakuninKbn}"
+                           th:disabled="${!isUpdateAuthority}"/>
+                </td>
+
+                <!-- 確認区分（VB版 McmKakuninkubunDataTable_Item.xml: 0=未 / 1=済 / 2=再）
+                     VB版は DisplayStyle=Nothing のコンボ表示＝通常のテキストなので装飾しない。
+                     検索条件 KAKUNIN_KBN != '1' により通常は 未(0) / 再(2) のみ。 -->
+                <td th:switch="${row.kakuninKbn}">
+                    <span th:case="'0'">未</span>
+                    <span th:case="'1'">済</span>
+                    <span th:case="'2'">再</span>
+                    <span th:case="*" th:text="${row.kakuninKbn}"></span>
+                </td>
+
+                <td th:text="${row.kakuniniraiDt}"></td>
+                <td th:text="${row.kakuniniraiBy}" th:title="${row.kakuniniraiBy}"></td>
+                <td th:text="${row.iraimeisho4Nk}" th:title="${row.iraimeisho4Nk}"></td>
+                <td th:text="${row.supportId}"></td>
+                <td th:text="${row.nonyusakiNk}" th:title="${row.nonyusakiNk}"></td>
+                <td th:text="${row.plantNk}" th:title="${row.plantNk}"></td>
+
+                <!-- 金額: VB版 Format="C0" → 通貨記号付き・小数なし -->
+                <td class="col-right"
+                    th:text="${row.hosyuGkin != null ? '¥' + #numbers.formatInteger(row.hosyuGkin, 1, 'COMMA') : ''}"></td>
+
+                <td th:text="${row.kaisiDt}"></td>
+                <td th:text="${row.syuryoDt}"></td>
+                <td th:text="${row.hardSeiban}"></td>
+                <td th:text="${row.softSeiban}"></td>
+                <td th:text="${row.biko}" th:title="${row.biko}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</form>
+
+<!-- ===== 下部エリア: 右下に確認ボタン（VB版 KAKUNINButton (1168,880)） =====
+     VB版 KAKUNINButton.AuthorityIsThrough=False → 参照権限のみでは非活性 -->
+<div class="footer-area">
+    <div class="footer-buttons">
+        <button type="button" class="btn-action btn-primary"
+                onclick="doConfirm()" th:disabled="${!isUpdateAuthority}">確認</button>
+    </div>
+</div>
+
+<script>
+    // ===================================================================
+    // 選択制御
+    // 【変換元】CPDataGridView（SelectionMode=RowHeaderSelect / MultiSelect=False）
+    //   ・先頭の行番号列（行ヘッダ相当）を押す → 行全体を選択
+    //   ・データセルを押す                     → そのセル単体を選択
+    //   いずれの場合も現在行マーカー（▶）は押した行へ移動する。
+    // ===================================================================
+
+    function clearSelection() {
+        document.querySelectorAll('#mainTbody tr.row-selected')
+            .forEach(function (r) { r.classList.remove('row-selected'); });
+        document.querySelectorAll('#mainTbody td.cell-selected')
+            .forEach(function (c) { c.classList.remove('cell-selected'); });
+    }
+
+    function setCurrentRow(tr) {
+        document.querySelectorAll('#mainTbody tr.row-current')
+            .forEach(function (r) { r.classList.remove('row-current'); });
+        tr.classList.add('row-current');
+    }
+
+    /*
+     * 【共通仕様5.4.3章】単票（グリッドの外）のプルダウン：Space で一覧を開かない（Windows標準の CPCombobox と同じ）。
+     *   ↑↓（閉じている時）・Alt+↓／F4／クリック（一覧を開く）・頭文字キー・Tab はブラウザ標準のまま。
+     *   Enter も一覧を開かず、検索を実行する（VB版 AcceptButton=SearchButton）。
+     *   対象は検索条件の店舗名（select）。
+     */
+    document.addEventListener('keydown', function (e) {
+        var t = e.target;
+        if (!t || t.tagName !== 'SELECT' || !t.closest || !t.closest('.search-area')) return;
+        if (e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') e.preventDefault();
+        // Enter：一覧を開かず、検索を実行する（VB版 AcceptButton=SearchButton。ComboBox 上でも Enter で検索）
+        if (e.key === 'Enter' && !e.isComposing) {
+            e.preventDefault();
+            var f = t.form;
+            if (f && f.requestSubmit) f.requestSubmit(f.querySelector('.btn-search'));
+        }
+    }, true);
+
+    function dataRows() {
+        return Array.prototype.filter.call(document.getElementById('mainTbody').rows, function (tr) { return !!tr.querySelector('td.col-no'); });
+    }
+    // 【VB準拠 通番2295】Tab・Shift+Tab で一覧に入ったときのセル。旧の DataGridView は現在のセル（CurrentCell）に入る。
+    //   現在行（▶の行）で選んでいるセル。行を選んだ（▶の列を押した）・セルを選んでいないときは、その行の最初のセル（チェック）。
+    function gridEntryCell() {
+        var rows = dataRows();
+        var current = document.querySelector('#mainTbody tr.row-current') || rows[0] || null;
+        if (!current) return null;
+        return current.querySelector('td.cell-selected:not(.col-no)') || current.cells[1] || null;
+    }
+    window.mcm3008uGridEntryCell = gridEntryCell;
+    // Tab停止（roving tabindex）：一覧に入るセル（gridEntryCell）1つだけ tabindex=0。行・他のセル・チェックボックスは -1（キー操作で移動する）
+    function updateTabStops() {
+        var entry = gridEntryCell();
+        dataRows().forEach(function (tr) {
+            tr.tabIndex = -1;
+            Array.prototype.forEach.call(tr.cells, function (c) { c.tabIndex = c === entry ? 0 : -1; });
+            Array.prototype.forEach.call(tr.querySelectorAll('input'), function (i) { i.tabIndex = -1; });
+        });
+    }
+
+    /*
+     * キー操作（共通仕様5.1.1章・7章。他画面の読み取り専用グリッドと同じ）。選択は td.click() で行う（下の click 処理）。
+     *   ・▶列にフォーカス：↑↓（Enter）で▶列のまま上下の行へ（行選択）、→（Tab）で同じ行の先頭データセルへ。Enter（行未選択時）は行選択
+     *   ・データセルにフォーカス：←→↑↓で隣のセルへ、Enter は1つ下のセルへ、Tab／Shift+Tab は左右のセル（行末・行頭は次行・前行へ）。
+     *     グリッドの端の Tab はブラウザ標準のフォーカス移動に任せる
+     *   ・Space：そのセルを選択し、その行の確認チェックを切り替える（参照権限でチェックが非活性の場合は切り替えない）
+     */
+    (function setupGridKeys() {
+        var table = document.getElementById('mainGrid');
+        if (!table) return;
+        function dataCells(tr) { return Array.prototype.filter.call(tr.cells, function (c) { return !c.classList.contains('col-no'); }); }
+        function go(t) {
+            if (!t) return;
+            t.click();
+            t.focus({ preventScroll: true });
+            t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+        table.addEventListener('keydown', function (e) {
+            if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
+            var td = e.target.closest ? e.target.closest('tbody td') : null;
+            var row = td ? td.parentElement : null;
+            if (!td || !row || !row.querySelector('td.col-no')) return;
+            var all = dataRows(), ri = all.indexOf(row), key = e.key;
+            if (key === ' ' || key === 'Spacebar') {
+                if (e.target.tagName === 'INPUT') return;   // チェックボックス自体にフォーカスがある時は標準の切り替え
+                e.preventDefault();
+                if (e.repeat) return;
+                td.click();
+                var box = row.querySelector('input[type=checkbox][name="checkedIds"]');
+                if (box && !box.disabled) box.click();
+                return;
+            }
+            if (td.classList.contains('col-no')) {
+                if (key === 'Enter' && !row.classList.contains('row-selected')) { e.preventDefault(); td.click(); return; }
+                if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'Enter') {
+                    e.preventDefault();
+                    var next = all[ri + (key === 'ArrowUp' ? -1 : 1)];
+                    if (next) go(next.querySelector('td.col-no'));
+                    return;
+                }
+                if (key === 'ArrowRight' || (key === 'Tab' && !e.shiftKey)) { e.preventDefault(); go(dataCells(row)[0]); return; }
+                // 【VB準拠 通番2295】Shift+Tab：一覧の前の項目へ（下の setupTabOrder の順）
+                if (key === 'Tab' && e.shiftKey) { e.preventDefault(); window.mcm3008uTabFrom('grid', -1); return; }
+                if (key === 'ArrowLeft') e.preventDefault();
+                return;
+            }
+            var cells = dataCells(row), j = cells.indexOf(td), t = null, r;
+            if (key === 'ArrowDown' || key === 'Enter') { r = all[ri + 1]; t = r ? r.cells[td.cellIndex] : null; }
+            else if (key === 'ArrowUp') { r = all[ri - 1]; t = r ? r.cells[td.cellIndex] : null; }
+            else if (key === 'ArrowRight') t = cells[j + 1] || null;
+            else if (key === 'ArrowLeft') t = cells[j - 1] || null;
+            else if (key === 'Tab') {
+                var d = e.shiftKey ? -1 : 1;
+                t = cells[j + d] || null;
+                if (!t) { r = all[ri + d]; if (r) { var c = dataCells(r); t = d > 0 ? c[0] : c[c.length - 1]; } }
+                // 【VB準拠 通番2295】グリッドの端：旧の DataGridView は最後のセルの Tab で次の部品（確認）へ、
+                //   最初のセルの Shift+Tab で前の部品へ移る（下の setupTabOrder の順）
+                if (!t) { e.preventDefault(); window.mcm3008uTabFrom('grid', d); return; }
+            } else return;
+            e.preventDefault();
+            if (t) go(t);   // 移動先が無い場合（端の矢印・Enter）は現在セルのまま
+        });
+    })();
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var tbody = document.getElementById('mainTbody');
+        if (!tbody) return;
+
+        tbody.addEventListener('click', function (e) {
+            var td = e.target.closest('td');
+            if (!td) return;
+            var tr = td.parentElement;
+            // データ行以外（0件メッセージ行）は対象外
+            if (!tr.querySelector('td.col-no')) return;
+
+            clearSelection();
+            setCurrentRow(tr);
+
+            if (td.classList.contains('col-no')) {
+                // 行ヘッダ相当 → 行選択
+                tr.classList.add('row-selected');
+            } else {
+                // データセル → セル単体選択
+                td.classList.add('cell-selected');
+            }
+            updateTabStops();
+        });
+
+        // 初期選択：先頭行の▶の右隣のセル（フォーカスは移さない）。再表示で並び替えを引き継いだ場合は並び替え後の先頭行
+        var first = dataRows()[0];
+        if (first) first.cells[1].click(); else updateTabStops();
+    });
+
+    // ===================================================================
+    // 確認ボタン
+    // 【変換元】KAKUNINButton_Click
+    //   メッセージ・確認は共通の McmNotifications（MSG_0146／MSG_0147）で表示する
+    //   クライアント側では「チェック有無」のみ確認（MSG_0146）
+    //   依頼者チェック・確認済除外はサーバーサイドで実施
+    // ===================================================================
+
+
+    // 【MCM3008U No.5】Mcm3008uService.isSameTanto / looseKey と同等の本人判定
+    function mcm3008uLooseKey(s) {
+        if (s == null) return '';
+        var end = s.length;
+        while (end > 0 && (s.charAt(end - 1) === ' ' || s.charAt(end - 1) === '\u3000')) {
+            end--;
+        }
+        var out = '';
+        var halfFull = '';
+        function flush() {
+            if (halfFull.length > 0) {
+                out += (halfFull.normalize ? halfFull.normalize('NFKC') : halfFull);
+                halfFull = '';
+            }
+        }
+        for (var i = 0; i < end; i++) {
+            var c = s.charAt(i);
+            if (c >= '\uFF00' && c <= '\uFFEF') {
+                halfFull += c;
+                continue;
+            }
+            flush();
+            out += (c === '\u3000' ? ' ' : c);
+        }
+        flush();
+        var res = '';
+        for (var j = 0; j < out.length; j++) {
+            var code = out.charCodeAt(j);
+            if (code >= 0x3041 && code <= 0x3096) {
+                res += String.fromCharCode(code + 0x60);
+            } else {
+                res += out.charAt(j);
+            }
+        }
+        return res.toUpperCase();
+    }
+
+    function mcm3008uIsSameTanto(a, b) {
+        if (a == null || b == null) return false;
+        return mcm3008uLooseKey(a) === mcm3008uLooseKey(b);
+    }
+
+    async function doConfirm() {
+        var form = document.getElementById('confirmForm');
+        var confirmUser = form ? form.getAttribute('data-confirm-user') : null;
+        var checked = document.querySelectorAll('[name="checkedIds"]:checked');
+        // 【MCM3008U No.5】VB版 Step1 準拠：MSG_0147 確認ダイアログ表示前に本人依頼・確認済('1')のチェックを外す。
+        checked.forEach(function (chk) {
+            var iraiBy = chk.getAttribute('data-kakuninirai-by');
+            var kbn = chk.getAttribute('data-kakunin-kbn');
+            if ((confirmUser && mcm3008uIsSameTanto(confirmUser, iraiBy)) || kbn === '1') {
+                chk.checked = false;
+            }
+        });
+        checked = document.querySelectorAll('[name="checkedIds"]:checked');
+        if (checked.length === 0) {
+            // MSG_0146G caption="入力エラー" icon="64" buttons="0"
+            await McmNotifications.error('確認する製番が選定されていません。');
+            return;
+        }
+        // MSG_0147G icon="32"（Question）OK／キャンセル
+        if (!await McmNotifications.confirm('確認処理を実施します。よろしいですか？')) return;
+        mcm3008uSaveSort();
+        // 【VB準拠 通番2292】旧は確認の後の Search() で、そのときの条件の欄の値（検索の後に変えたものを含む）で検索する。
+        //   条件の欄の値を一緒に送り、サーバーはその条件で検索し直す（確認が止まったときは欄の値を画面に戻す）。
+        ['iraitenpoId', 'nonyusakiCd', 'nonyusakiNk', 'supportId', 'plantNk'].forEach(function (name) {
+            var src = document.getElementById(name);
+            setHidden(form, name, src ? src.value : '');
+        });
+        setHidden(form, 'condSent', '1');
+        form.submit();
+    }
+
+    function setHidden(form, name, value) {
+        var input = form.querySelector('input[type="hidden"][name="' + name + '"]');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            form.appendChild(input);
+        }
+        input.value = value;
+    }
+
+    // ===================================================================
+    // 【VB準拠 通番2295】Tab キーでの移動順
+    //   旧の TabIndex：一覧(12)、確認(15)、店舗名(33)、納入先コード(34)、納入先名(35)、サポートID(36)、
+    //   プラント名(37)、検索(44) の順に移り、最後の次は最初に戻る。見出し帯の「閉じる」は旧に無い部品のため最後に置く（作成者決定）。
+    //   一覧の中は一覧のキー操作（setupGridKeys）でセルを順に移り、端で mcm3008uTabFrom('grid', ±1) を呼ぶ。
+    //   一覧が0件・確認ボタンが非活性（参照権限）のときは、その項目を飛ばす。
+    // ===================================================================
+    (function setupTabOrder() {
+        var ITEMS = ['grid', '.footer-area .btn-action', '#iraitenpoId', '#nonyusakiCd', '#nonyusakiNk',
+                     '#supportId', '#plantNk', 'form.search-area .btn-search', '.header a.btn-close'];
+        function elementOf(item) {
+            if (item === 'grid') {
+                // 【VB準拠 通番2295】旧と同じく、一覧の現在のセルに入る（▶の列には止めない）
+                return window.mcm3008uGridEntryCell ? window.mcm3008uGridEntryCell() : null;
+            }
+            return document.querySelector(item);
+        }
+        function usable(el) { return !!el && !el.disabled && el.getClientRects().length > 0; }
+        window.mcm3008uTabFrom = function (from, dir) {
+            var size = ITEMS.length, i = ITEMS.indexOf(from);
+            for (var n = 1; n <= size; n++) {
+                var item = ITEMS[(((i + dir * n) % size) + size) % size];
+                var el = elementOf(item);
+                if (!usable(el)) continue;
+                el.focus({ preventScroll: true });
+                el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                return true;
+            }
+            return false;
+        };
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+            var t = e.target;
+            if (!t || (t.closest && t.closest('#mainGrid'))) return;   // 一覧の中は一覧のキー操作で扱う
+            for (var i = 1; i < ITEMS.length; i++) {
+                if (document.querySelector(ITEMS[i]) === t) {
+                    e.preventDefault();
+                    window.mcm3008uTabFrom(ITEMS[i], e.shiftKey ? -1 : 1);
+                    return;
+                }
+            }
+        });
+    })();
+
+    // ===================================================================
+    // [共通化 B6/B7] 列幅リサイズ（最小5px）・横スクロール時の列固定（MCM0019U 準拠）
+    //   data-no-fill：画面幅が余っても最終列を広げず colgroup の初期幅のまま表示する。
+    //   data-frozen-cols：先頭から指定列数を固定する。left 値は列幅の変更に合わせて計算し直す。
+    // ===================================================================
+    (function setupColumnResize() {
+        var table = document.getElementById('mainGrid');
+        if (!table) return;
+        var container = table.parentElement; // .grid-wrap
+        var cols = table.querySelectorAll('colgroup col');
+        if (!cols.length) return;
+        function pxOf(col) {
+            var w = parseFloat(col.style.width);
+            return isNaN(w) ? col.getBoundingClientRect().width : w;
+        }
+        var widths = [];
+        cols.forEach(function (c) { widths.push(Math.round(pxOf(c))); });
+
+        var frozen = parseInt(table.getAttribute('data-frozen-cols'), 10) || 0;
+        var frozenStyle = null;
+        function updateFrozen() {
+            if (!frozen) return;
+            if (!frozenStyle) { frozenStyle = document.createElement('style'); document.head.appendChild(frozenStyle); }
+            var css = '', left = 0;
+            for (var i = 0; i < frozen && i < cols.length; i++) {
+                css += '#' + table.id + ' tr > th:nth-of-type(' + (i + 1) + '), #' + table.id + ' tr > td:nth-of-type(' + (i + 1) + ') { left: ' + left + 'px; }\n';
+                left += widths[i] || 0;
+            }
+            frozenStyle.textContent = css;
+            // フォーカス移動時のスクロールで、移動先セルが固定列の下に隠れないようにする
+            container.style.scrollPaddingLeft = left + 'px';
+        }
+        function applyWidths() {
+            var total = 0;
+            widths.forEach(function (w, i) { cols[i].style.width = w + 'px'; total += w; });
+            // table に幅を明示し、触った列以外の幅が比率で再分配されないようにする
+            table.style.width = total + 'px';
+            updateFrozen();
+        }
+        applyWidths();
+
+        table.querySelectorAll('thead th').forEach(function (th, idx) {
+            th.style.position = 'sticky';
+            var handle = document.createElement('span');
+            handle.className = 'col-resizer';
+            th.appendChild(handle);
+            var startX = 0, startW = 0;
+            function onMove(ev) {
+                var x = ev.touches ? ev.touches[0].clientX : ev.clientX;
+                // 列の最小幅は5px（共通仕様5.8章／VB版 DataGridView の既定 MinimumWidth）
+                widths[idx] = Math.max(5, Math.round(startW + (x - startX)));
+                applyWidths();
+            }
+            function onUp() {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                document.removeEventListener('touchmove', onMove);
+                document.removeEventListener('touchend', onUp);
+                document.body.classList.remove('col-resizing');
+            }
+            function onDown(ev) {
+                ev.preventDefault(); ev.stopPropagation();
+                startX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+                startW = widths[idx];
+                document.body.classList.add('col-resizing');
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+                document.addEventListener('touchmove', onMove, { passive: false });
+                document.addEventListener('touchend', onUp);
+            }
+            handle.addEventListener('mousedown', onDown);
+            handle.addEventListener('touchstart', onDown, { passive: false });
+        });
+    })();
+
+    // ===================================================================
+    // [共通化 B4/B5] 列見出しクリックによる並び替え（共通仕様9.1章／MCM0019U・MCM1009U 準拠）
+    //   ・表示中の行を DOM 上で並び替える（サーバーへの再検索は行わない）。昇順▲／降順▼を交互に切り替える。
+    //   ・空欄は昇順で先頭。値が同じ行は並び替え前の順序を保つ。データ行（td.col-no を持つ行）以外は末尾に残す。
+    //   ・行番号（.row-num）は並び替え後に表示順で 1 から振り直す。▶（row-current）は同じ行に付いたまま移動する。
+    //   ・チェックボックス（name="checkedIds"、value=UK_SEIBAN_ID）は行の中にあるため、並び替えても
+    //     送信する ID と行の対応は変わらない（サーバーは ID で照合する）。
+    //   ・自画面の再表示（検索・確認の PRG）の直前に状態を sessionStorage（mcm3008uSort）へ保存し、
+    //     再表示後に1回だけ読み出して削除し、同じ列・同じ方向で並べ直す。
+    // ===================================================================
+    var SORT_STORAGE_KEY = 'mcm3008uSort';
+    // 保存から再表示までの有効時間。送信が中断された（離脱確認で取り消した等）まま、後で画面を開き直した時に引き継がないため
+    var SORT_STORAGE_TTL_MS = 120000;
+    window.mcm3008uSaveSort = function () { /* 並び替えの初期化前・グリッド無し時は何もしない */ };
+    (function setupHeaderSort() {
+        var table = document.getElementById('mainGrid');
+        if (!table) return;
+        var tbody = table.querySelector('tbody');
+        var headers = Array.prototype.slice.call(table.querySelectorAll('thead th.sortable'));
+        if (!tbody || !headers.length) return;
+        var state = { th: null, dir: null };
+        // 列幅調整のつまみから始まった操作では並び替えない（つまみの mousedown は伝播を止めるためキャプチャで判定する）
+        var downOnGrip = false;
+
+        function isDataRow(tr) { return !!tr.querySelector('td.col-no'); }
+        function cellValue(tr, idx, type) {
+            var td = tr.cells[idx];
+            var text = td ? String(td.textContent == null ? '' : td.textContent).trim() : '';
+            if (type === 'number') {
+                // 金額（¥・カンマ付き）は記号を除いて数値で比較する
+                var n = parseFloat(text.replace(/[,，￥¥\\]/g, ''));
+                return (text === '' || isNaN(n)) ? Number.NEGATIVE_INFINITY : n;
+            }
+            return text;
+        }
+        function compareValues(a, b, type) {
+            if (type === 'number' || type === 'date') { return a < b ? -1 : (a > b ? 1 : 0); }
+            return a.localeCompare(b, 'ja');
+        }
+        function updateIndicators() {
+            headers.forEach(function (th) {
+                var ind = th.querySelector('.sort-indicator');
+                if (ind) ind.textContent = (th === state.th) ? (state.dir === 'asc' ? '▲' : '▼') : '';
+                th.classList.toggle('sorted', th === state.th);
+            });
+        }
+        function renumberRows() {
+            var n = 0;
+            Array.prototype.forEach.call(tbody.rows, function (tr) {
+                var num = tr.querySelector('td.col-no .row-num');
+                if (num) num.textContent = String(++n);
+            });
+        }
+        function sortBy(th, dir) {
+            var type = th.getAttribute('data-sort-type') || 'text';
+            var idx = th.cellIndex;
+            state.th = th;
+            state.dir = dir;
+            var factor = dir === 'asc' ? 1 : -1;
+            var rows = Array.prototype.slice.call(tbody.rows);
+            var dataRows = rows.filter(isDataRow);
+            var others = rows.filter(function (tr) { return !isDataRow(tr); });
+            var keyed = dataRows.map(function (tr, i) { return { tr: tr, v: cellValue(tr, idx, type), i: i }; });
+            keyed.sort(function (a, b) {
+                var c = compareValues(a.v, b.v, type);
+                return c !== 0 ? c * factor : a.i - b.i;
+            });
+            var frag = document.createDocumentFragment();
+            keyed.forEach(function (k) { frag.appendChild(k.tr); });
+            others.forEach(function (tr) { frag.appendChild(tr); });
+            tbody.appendChild(frag);
+            renumberRows();
+            updateIndicators();
+        }
+
+        headers.forEach(function (th) {
+            th.addEventListener('mousedown', function (e) {
+                downOnGrip = !!(e.target.closest && e.target.closest('.col-resizer'));
+            }, true);
+            th.addEventListener('click', function (e) {
+                if (downOnGrip || (e.target.closest && e.target.closest('.col-resizer'))) { downOnGrip = false; return; }
+                sortBy(th, (state.th === th && state.dir === 'asc') ? 'desc' : 'asc');
+            });
+        });
+
+        window.mcm3008uSaveSort = function () {
+            try {
+                if (state.th) {
+                    sessionStorage.setItem(SORT_STORAGE_KEY, JSON.stringify({
+                        key: state.th.getAttribute('data-sort-key'), dir: state.dir, t: Date.now()
+                    }));
+                } else {
+                    sessionStorage.removeItem(SORT_STORAGE_KEY);
+                }
+            } catch (ev) { /* sessionStorage が使えない環境では引き継がない */ }
+        };
+        // 検索ボタン（Enter 含む）：POST /mcm3008u/search → redirect /mcm3008u
+        var searchForm = document.querySelector('form.search-area');
+        if (searchForm) {
+            searchForm.addEventListener('submit', function (e) {
+                if (!e.defaultPrevented) window.mcm3008uSaveSort();
+            });
+        }
+        // 確認 OK：confirmForm.submit()（POST /mcm3008u/confirm → redirect /mcm3008u）は
+        //   submit イベントが発火しないため、OK ボタンの onclick から mcm3008uSaveSort() を呼ぶ。
+
+        var raw = null;
+        try { raw = sessionStorage.getItem(SORT_STORAGE_KEY); sessionStorage.removeItem(SORT_STORAGE_KEY); } catch (ev) { raw = null; }
+        if (raw) {
+            var saved = null;
+            try { saved = JSON.parse(raw); } catch (ev) { saved = null; }
+            if (saved && (saved.dir === 'asc' || saved.dir === 'desc')
+                && !(typeof saved.t === 'number' && Date.now() - saved.t > SORT_STORAGE_TTL_MS)) {
+                var thSaved = headers.filter(function (h) { return h.getAttribute('data-sort-key') === saved.key; })[0];
+                if (thSaved) sortBy(thSaved, saved.dir);
+            }
+        }
+    })();
+
+    // ===================================================================
+    // [共通化 B8] 明細行の高さのユーザー手動調整（共通仕様5.8.2章／MCM0019U 準拠）
+    //   ▶＋行番号セルの下端の掴みしろ（.row-resizer）をドラッグして、その行だけ高さを変える（最小3px）。
+    //   掴みしろは MutationObserver で都度付与する。調整結果は保持しない（再表示で 21px に戻る）。
+    // ===================================================================
+    (function setupRowResize() {
+        var table = document.getElementById('mainGrid');
+        if (!table) return;
+        var MIN_HEIGHT = 3;
+        function ensureResizers() {
+            table.querySelectorAll('tbody td.col-no').forEach(function (td) {
+                if (td.querySelector('.row-resizer')) return;
+                var grip = document.createElement('span');
+                grip.className = 'row-resizer';
+                grip.setAttribute('aria-hidden', 'true');
+                td.appendChild(grip);
+            });
+            // 複製で作られた行は、複製元の行で調整した高さを引き継がない
+            table.querySelectorAll('tbody tr.row-resized').forEach(function (tr) {
+                if (tr.__resizedByUser) return;
+                tr.classList.remove('row-resized');
+                tr.style.removeProperty('--row-h');
+            });
+        }
+        ensureResizers();
+        new MutationObserver(ensureResizers).observe(table, { childList: true, subtree: true });
+
+        // 掴みしろの操作で▶列のクリック（行選択）が起きないよう、直後の click を1回だけ止める
+        var suppressClick = false;
+        window.addEventListener('click', function (e) {
+            if (!suppressClick) return;
+            suppressClick = false;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+        window.addEventListener('mousedown', function (e) {
+            var grip = e.target.closest ? e.target.closest('#mainGrid tbody td.col-no .row-resizer') : null;
+            if (!grip || e.button !== 0) return;
+            var tr = grip.closest('tr');
+            if (!tr) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var startY = e.clientY;
+            var startH = tr.getBoundingClientRect().height;
+            document.body.classList.add('row-resizing');
+            suppressClick = true;
+            function onMove(ev) {
+                var h = Math.max(MIN_HEIGHT, Math.round(startH + (ev.clientY - startY)));
+                tr.classList.add('row-resized');
+                tr.__resizedByUser = true;
+                tr.style.setProperty('--row-h', h + 'px');
+            }
+            function onUp() {
+                document.body.classList.remove('row-resizing');
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                setTimeout(function () { suppressClick = false; }, 0);
+            }
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        }, true);
+    })();
+
+    // ===================================================================
+    // 【VB準拠 通番2294】開いた直後のフォーカス
+    //   旧は DisplayScreen の最後に、最初に追加した部品（Controls(0)＝検索ボタン）へフォーカスを当てる（Enter で検索になる）。
+    //   サーバーからの知らせ（mcm-notifications.js。defer で後から動く）は、閉じた後に表示前のフォーカスへ戻すため、
+    //   知らせより先（この位置）で当てる。
+    // ===================================================================
+    //   【VB準拠 通番2294】確認ボタンを押した後（完了・エラーとも）は、旧と同じく確認ボタンにフォーカスを残す。
+    (function initialFocus() {
+        var confirmBtn = document.querySelector('.footer-area .btn-action');
+        var btn = document.body.getAttribute('data-initial-focus') === 'confirm' && confirmBtn && !confirmBtn.disabled
+            ? confirmBtn : document.querySelector('form.search-area .btn-search');
+        if (btn) btn.focus({ preventScroll: true });
+    })();
+</script>
+</body>
+</html>
